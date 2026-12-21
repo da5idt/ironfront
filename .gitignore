@@ -3,3 +3,7 @@ __pycache__/
 node_modules
 dist/
 .claude/worktrees/
+# Written by `npm run docs:generate` before each Pages deploy; never committed.
+public/docs/code-map.html
+public/docs/reference.html
+public/docs/changelog.html

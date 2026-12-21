@@ -1,5 +1,5 @@
 name: pages
-# Publishes the game to GitHub Pages (https://da5idt.github.io/ironfront/) after each merge to main.
+# Publishes the game and its docs site (public/docs, at /docs/) to GitHub Pages (https://da5idt.github.io/ironfront/) after each merge to main.
 # Needs Settings > Pages > Source set to "GitHub Actions".
 on:
   push:
@@ -15,11 +15,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # the changelog page is read from the whole history
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Writes the docs pages that are read from the code and from git history (code map, Units and Buildings, changelog)
+      # into public/docs/; Vite copies public/ into dist/.
+      - run: npm run docs:generate
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5
         with:

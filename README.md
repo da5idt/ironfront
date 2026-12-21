@@ -10,6 +10,10 @@ Play the latest build in the browser: https://da5idt.github.io/ironfront/
 
 Every merge to `main` is published there by the `pages` workflow. Nothing leaves your machine while you play.
 
+## Docs
+
+https://da5idt.github.io/ironfront/docs/ explains the game, how to play it, the roadmap and how it was built, and has an interactive map of the code. The pages are plain HTML in `public/docs/`. Three of them are written before each deploy and are not committed: the code map (drawn from `src/`), Units and Buildings (read from the tuning numbers) and the changelog (read from git history). Run `npm run docs:generate` once to see them under `npm run dev` at `/docs/index.html`.
+
 ## Status
 
 Playable: gather ore, build a base, train Infantry and vehicles (with Medics, Mechanics and Troop Carriers in support) and fight the Computer Opponent on one Map. `docs/retros/` and the issues track what comes next.
@@ -23,7 +27,7 @@ npm ci
 npm run dev        # opens the game at http://localhost:5173
 ```
 
-Scroll with the arrow keys or by moving the mouse to the screen edge.
+Scroll with the arrow keys or by moving the mouse to the screen edge. Press H in the game for a list of every key.
 
 ## Develop
 
