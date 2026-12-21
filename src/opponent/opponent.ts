@@ -1,4 +1,5 @@
 import {
+  BUILDING_STATS,
   type BuildingView,
   type CellPos,
   cellIndexIn,
@@ -21,11 +22,11 @@ import {
 } from "../sim";
 import { hqCentre, isOpenGround, ownBuildings, ownPassengers, type Standing } from "./base";
 import { createCarrierMemory, driveToParking, isParked, ownCarriers, parkCommands, recall } from "./carrier";
-import { buildCommands, rallyCommands, rallyPoint, trainCommands, type WaveNeeds } from "./economy";
+import { type ArsenalShares, buildCommands, rallyCommands, rallyPoint, trainCommands, TUNED_ARSENAL, type WaveNeeds } from "./economy";
 import { type DangerMemory, harvestCommands, type PassedOver, rememberDanger } from "./harvesting";
 import { createMedicMemory, createTendMemory, medicCommands, tendCommands } from "./support";
 import { drawsFire, enemyTargets, enemyWall, wallInTheWay } from "./walls";
-import { DEFEND_RADIUS, distanceTo, distanceToCell, nearest, STUCK_THINKS, waveReady, waveThreshold } from "./tactics";
+import { chooseWave, DEFEND_RADIUS, distanceTo, distanceToCell, nearest, STUCK_THINKS, waveReady, waveThreshold } from "./tactics";
 
 // The Computer Opponent. It plays by the person's rules: it reads only its own
 // PlayerView, so Fog of War applies, and answers with Commands the caller
@@ -108,7 +109,12 @@ interface WaveOut {
 
 type Wave = BoardingWave | WaveOut;
 
-export function createOpponent(playerId: PlayerId, seed: number): Opponent {
+/**
+ * A Computer Opponent for one Player. `arsenal` is the share of its army it
+ * keeps as Tanks and as Rocket Gunners, and of each wave that it sends as
+ * them: the tuning file's unless given.
+ */
+export function createOpponent(playerId: PlayerId, seed: number, arsenal: ArsenalShares = TUNED_ARSENAL): Opponent {
   const notes = new Map<EntityId, UnitNotes>();
   const buildingHp = new Map<EntityId, number>();
   const placeFailures = { count: 0 };
@@ -174,9 +180,12 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
     // Worked out before a wave is launched in this think, so the wave that leaves now is not yet counted as sent.
     const needs = waveNeeds(army);
 
+    const building = buildCommands(view, placeFailures, needs);
+    const hqSpends = building.reduce((sum, c) => sum + (c.type === "startBuilding" ? BUILDING_STATS[c.kind].cost : 0), 0);
+
     return [
-      ...buildCommands(view, placeFailures, needs),
-      ...trainCommands(view, needs),
+      ...building,
+      ...trainCommands(view, needs, arsenal, hqSpends),
       ...rallyCommands(view),
       ...harvestCommands(view, danger, fields, (u) => standing.thinks(u.id), passedOver),
       ...defend(view, army),
@@ -290,7 +299,7 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
   /**
    * Launches a wave once enough Units wait at home, then leads it: gather short
    * of the target, then attack. With a Troop Carrier parked at home, up to as
-   * many of the wave's Riflemen as it holds Board it first.
+   * many of the wave's Infantry (its Riflemen and Rocket Gunners) as it holds Board it first.
    */
   function attack(view: PlayerView, army: readonly UnitView[]): Command[] {
     const hasTarget = enemyTargets(view).length > 0;
@@ -345,8 +354,8 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
   /** Sends the next wave, if one is due: straight off, or first to Board a Troop Carrier parked at home. */
   function launch(view: PlayerView, home: readonly UnitView[]): Command[] {
     if (!waveReady({ wave: wavesSent, army: home.length, tick: view.tick, lastWaveTick })) return [];
-    // The wave is just the threshold's worth, oldest Units first; the rest stay to defend.
-    const sent = [...home].sort((a, b) => a.id - b.id).slice(0, waveThreshold(wavesSent));
+    // The wave is just the threshold's worth; the rest stay to defend.
+    const sent = chooseWave(home, waveThreshold(wavesSent), arsenal);
     const target = nearestEnemyBuilding(view, hqCentre(view))!;
     const gatherAt = stepToward(target, hqCentre(view), GATHER_DISTANCE);
     const waveTickBefore = lastWaveTick;
@@ -412,7 +421,7 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
    * way, and the next wave looks for it parked at home. (An Unload
    * on the way that leaves it empty begins a new Drive, so it is Collecting
    * again where it next stops far enough from there: sent home, that is at
-   * home and not among the wave's Riflemen.)
+   * home and not among the wave's Infantry.)
    */
   function leadCarrier(
     view: PlayerView,

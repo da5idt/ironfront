@@ -267,9 +267,12 @@ function pursue(m: MatchState, u: UnitState, order: Extract<UnitState["order"], 
     return;
   }
   let goal: CellPos | null = null;
-  if (inRange(u, target)) {
-    // In range of a remembered Building that is gone: wait for the Fog of War
-    // to show it gone (the next Tick, as range is within sight), which ends the order.
+  // A Building counts as in range only once the Player sees it. Range is measured to the nearest point of its
+  // footprint and sight to a Cell's centre, so a Unit whose sight is little more than its range (the Tank, the
+  // Rocket Gunner) can be in range of a Cell it does not see yet: it walks on until it does, and neither fires
+  // at what its Player cannot see nor stands in range of a memory that the Fog of War never clears.
+  if (inRange(u, target) && (isUnit(target) || isFootprintVisible(m, m.fog[u.owner], target))) {
+    // A remembered Building that is gone is seen to be gone on the next Tick, which ends the order.
     if (isLive(m, target)) fire(m, u, u, UNIT_STATS[u.kind], target);
     // Attackers coming the same way reach range at the same spot, so a later
     // one walks on (still firing) to a Cell of its own. When no free Cell in

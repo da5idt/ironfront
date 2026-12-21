@@ -91,7 +91,7 @@ export function recall(view: PlayerView, memory: CarrierMemory, standing: Standi
   return driveToParking(view, memory, standing, carrier);
 }
 
-/** Whether the Troop Carrier waits at home, stopped and empty: ready for a wave's Riflemen to Board. */
+/** Whether the Troop Carrier waits at home, stopped and empty: ready for a wave's Infantry to Board. */
 export function isParked(memory: CarrierMemory, carrier: UnitView): boolean {
   return memory.parking.get(carrier.id)?.state === "parked" && carrier.passengers?.length === 0;
 }

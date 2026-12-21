@@ -214,12 +214,73 @@ function nonFightersWanted(view: PlayerView): UnitKind[] {
     .map(({ kind }) => kind);
 }
 
+/** Whether more Credits are still to come: the Player knows of Ore, or a Harvester of its own carries some. */
+function creditsToCome(view: PlayerView): boolean {
+  return view.units.some((u) => u.owner === view.playerId && u.cargo > 0) || view.map.ore.some((amount) => amount > 0);
+}
+
+/**
+ * The share of its army the Opponent keeps as each of the kinds it mixes in
+ * beside its Riflemen and Raiders. The tuning file's numbers unless a caller
+ * gives its own; all 0 is the Opponent without them.
+ */
+export interface ArsenalShares {
+  readonly tank: number;
+  readonly rocketGunner: number;
+}
+
+export const TUNED_ARSENAL: ArsenalShares = { tank: OPPONENT.tankShare, rocketGunner: OPPONENT.rocketGunnerShare };
+
+/**
+ * The mixed-in kinds, each with the kind whose turn it takes: the one the
+ * same Building trains, so a think asks no Building for more than it did
+ * before (the Vehicle Factory's queue is no longer than the kinds it was
+ * already asked for at once).
+ */
+const MIXED_IN: readonly { readonly kind: keyof ArsenalShares; readonly inPlaceOf: UnitKind }[] = [
+  { kind: "tank", inPlaceOf: "raider" },
+  { kind: "rocketGunner", inPlaceOf: "rifleman" },
+];
+
+/**
+ * The army kinds to train next, most wanted first, or none once the army is
+ * at its limit: whichever of Raiders and Riflemen is short of one Raider to
+ * two Riflemen, then the other. While the army holds fewer Tanks than their
+ * share a Tank takes the Raider's turn, and a Rocket Gunner the Rifleman's
+ * likewise; a kind taking a turn goes first, as it is the dearer one and is
+ * saved for.
+ *
+ * They are mixed in only once the first wave has set off, like the support
+ * Units: a Tank costs nine Riflemen, so one wanted any sooner leaves that
+ * wave a much smaller army at home behind it, and the opening of a Match is to
+ * be what it was. A kind that is locked takes no turn (the Rocket Gunner
+ * while there is no Vehicle Factory), so the Barracks goes on with Riflemen.
+ * Nor does one that cannot be paid for when no more Credits are to come: a
+ * Tank saved for then would hold every cheaper Unit back for good, and two
+ * Opponents out of Ore stood facing each other with Credits unspent.
+ */
+function armyWanted(view: PlayerView, waves: WaveNeeds, arsenal: ArsenalShares): UnitKind[] {
+  const riflemen = owned(view, "rifleman");
+  const raiders = owned(view, "raider");
+  const mixedIn = MIXED_IN.map((mix) => ({ ...mix, has: owned(view, mix.kind) }));
+  const army = riflemen + raiders + mixedIn.reduce((n, { has }) => n + has, 0);
+  if (army >= OPPONENT.mostArmy) return [];
+  const turns: readonly UnitKind[] = raiders * 2 < riflemen ? RAIDER_FIRST : RIFLEMAN_FIRST;
+  if (!waves.firstWaveSent) return [...turns];
+  const canSaveFor = creditsToCome(view);
+  const taking = mixedIn.filter(
+    ({ kind, has }) =>
+      has < arsenal[kind] * army && !view.locked.units[kind] && (canSaveFor || view.credits >= UNIT_STATS[kind].cost),
+  );
+  const taken = new Set(taking.map(({ inPlaceOf }) => inPlaceOf));
+  return [...taking.map(({ kind }) => kind), ...turns.filter((kind) => !taken.has(kind))];
+}
+
 /**
  * Queues at most one Unit of each kind per think, in order of need: Harvesters
- * up to the target, then whichever of Raiders and Riflemen is short of one
- * Raider to two Riflemen. When the most needed Unit can't be paid for yet the
- * Opponent saves for it rather than spending on the next, so Raiders and
- * Harvesters aren't crowded out by cheap Riflemen.
+ * up to the target, then the army (armyWanted). When the most needed Unit
+ * can't be paid for yet the Opponent saves for it rather than spending on the
+ * next, so Tanks, Raiders and Harvesters aren't crowded out by cheap Riflemen.
  *
  * Medics, Mechanics and the Troop Carrier are wanted only once the build order
  * stands and the first wave has set off, so the opening of a Match is what it was
@@ -228,24 +289,31 @@ function nonFightersWanted(view: PlayerView): UnitKind[] {
  * is short of its number for most of a Match, they came too late to matter or
  * never. Otherwise, and for the others, they come last, from what the army
  * leaves over.
+ *
+ * `hqSpends` is the cost of the Building the HQ starts in this think, if any.
  */
-export function trainCommands(view: PlayerView, waves: WaveNeeds): Command[] {
+export function trainCommands(
+  view: PlayerView,
+  waves: WaveNeeds,
+  arsenal: ArsenalShares = TUNED_ARSENAL,
+  hqSpends = 0,
+): Command[] {
   const own = ownBuildings(view);
-  const riflemen = owned(view, "rifleman");
-  const raiders = owned(view, "raider");
   const nonFighters = waves.firstWaveSent && nextInOrder(own) === null ? nonFightersWanted(view) : [];
   const wants: UnitKind[] = [];
   if (owned(view, "harvester") < harvestersWanted(view)) wants.push("harvester");
   if (waves.nextWaveCovered) wants.push(...nonFighters.splice(0, 1));
-  if (riflemen + raiders < OPPONENT.mostArmy) wants.push(...(raiders * 2 < riflemen ? RAIDER_FIRST : RIFLEMAN_FIRST));
+  wants.push(...armyWanted(view, waves, arsenal));
   wants.push(...nonFighters);
-  // A Harvester pays for itself, so it may spend what the build order holds back;
-  // everything else leaves a Harvester's worth while Harvesters are short.
+  // A Harvester pays for itself, so it may spend what the build order holds back,
+  // but not what the HQ spends in this same think: both go by one view, and the
+  // train Command would be rejected. Everything else leaves a Harvester's worth
+  // while Harvesters are short.
   const reserve = buildReserve(view, waves) + harvesterHoldBack(view);
   let spent = 0;
   const commands: Command[] = [];
   for (const kind of wants) {
-    const budget = view.credits - spent - (kind === "harvester" ? 0 : reserve);
+    const budget = view.credits - spent - (kind === "harvester" ? hqSpends : reserve);
     const trainer = own.find(
       (b) => b.training && TRAINS[b.kind]?.includes(kind) && b.training.queue.length < OPPONENT.queueDepth,
     );
