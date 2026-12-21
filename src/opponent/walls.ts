@@ -5,6 +5,7 @@ import {
   type CellPos,
   findPath,
   isPassableTerrain,
+  OPPONENT,
   type PlayerView,
   type Vec,
 } from "../sim";
@@ -13,9 +14,6 @@ import {
 // a wave is sent at, only something that can stand in its way. All of it is
 // worked out from the Opponent's own Player view, so a Wall it has not seen
 // is no Wall to it.
-
-/** How many Cells of walking a route through a Wall counts as, so a route through one Wall is taken before one through two. */
-const WALL_STEPS = 4;
 
 /** The other Player's Buildings the Player knows of that count toward Victory: what a wave is sent at. */
 export function enemyTargets(view: PlayerView): BuildingView[] {
@@ -84,7 +82,7 @@ export function wallInTheWay(view: PlayerView, from: Vec, goal: BuildingView): B
         const b = on.get(y * width + x);
         return ground(x, y) && (b === undefined || b === goal || isWall(b));
       },
-      cost: (x, y) => (isWall(on.get(y * width + x)) ? WALL_STEPS : 1),
+      cost: (x, y) => (isWall(on.get(y * width + x)) ? OPPONENT.wallSteps : 1),
     },
     start,
     end,

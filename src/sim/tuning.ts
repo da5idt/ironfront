@@ -564,6 +564,8 @@ export const OPPONENT = {
   parkedNoWayCells: 8,
   /** How long a Troop Carrier that stopped farther from its Parking Cell than that waits before it is sent there again. */
   parkAgainTicks: 30 * TICKS_PER_SECOND,
+  /** How many Cells of walking a route through a Wall counts as, so a route through one Wall is taken before one through two. */
+  wallSteps: 4,
 } as const;
 
 export const TRAINING = {
