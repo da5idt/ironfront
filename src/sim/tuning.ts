@@ -192,7 +192,43 @@ export const BUILDING_STATS: Readonly<Record<BuildingKind, BuildingStats>> = {
     range: 0,
     reloadTicks: 0,
   },
+  powerPlant: {
+    name: "Power Plant",
+    cost: 600,
+    buildTicks: 12 * TICKS_PER_SECOND,
+    maxHp: 500,
+    width: 2,
+    height: 2,
+    sight: 4,
+    damage: 0,
+    range: 0,
+    reloadTicks: 0,
+  },
 };
+
+/**
+ * Power, by Building kind: what one supplies while it stands and what one
+ * draws. A kind in neither list does neither. A Building's health changes
+ * nothing here.
+ */
+export const POWER: {
+  readonly supply: Readonly<Partial<Record<BuildingKind, number>>>;
+  readonly draw: Readonly<Partial<Record<BuildingKind, number>>>;
+} = {
+  // Enough from the HQ alone for the first Refinery and a Barracks, so the opening needs no Power Plant.
+  supply: { hq: 50, powerPlant: 100 },
+  draw: { refinery: 30, barracks: 20, vehicleFactory: 40, turret: 20, hospital: 20 },
+};
+
+/** Power a Building of that kind supplies; 0 for a kind that supplies none. Every rule that asks goes through here. */
+export function powerSupply(kind: BuildingKind): number {
+  return POWER.supply[kind] ?? 0;
+}
+
+/** Power a Building of that kind draws; 0 for a kind that draws none. */
+export function powerDraw(kind: BuildingKind): number {
+  return POWER.draw[kind] ?? 0;
+}
 
 /** Health a second a Unit restores in what it Tends, by what the target is; 0 where it cannot help. */
 export type TendRates = Readonly<Record<TendTargetClass, number>>;

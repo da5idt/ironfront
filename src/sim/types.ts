@@ -13,7 +13,7 @@ export type UnitKind = "rifleman" | "medic" | "mechanic" | "raider" | "harvester
 export type UnitClass = "infantry" | "vehicle";
 /** What a Tend can be aimed at: a Unit of either class, or a Building. */
 export type TendTargetClass = UnitClass | "building";
-export type BuildingKind = "hq" | "refinery" | "barracks" | "vehicleFactory" | "turret" | "hospital";
+export type BuildingKind = "hq" | "refinery" | "barracks" | "vehicleFactory" | "turret" | "hospital" | "powerPlant";
 
 /** A Cell coordinate: whole numbers, x to the right, y down. */
 export interface CellPos {

@@ -8,6 +8,7 @@ import {
   visibilityAt,
 } from "./fog";
 import { cellIndex, type MatchState, type PassengerEvent, type UnitState } from "./state";
+import { type PowerView, powerView } from "./power";
 import { type TrainingView, trainingView } from "./training";
 import { BUILDING_STATS, UNIT_STATS } from "./tuning";
 import type { BuildingKind, EntityId, PlayerId, Terrain, UnitKind } from "./types";
@@ -126,6 +127,11 @@ export interface PlayerView {
   readonly passengerEvents: readonly PassengerEventView[];
   /** What this Player's HQ is building, or null when it is free. */
   readonly production: ProductionView | null;
+  /**
+   * This Player's own power, summed over its Buildings standing now. Nothing
+   * in a view says what the other Player supplies or draws.
+   */
+  readonly power: PowerView;
 }
 
 /** One shot, from shooter to target, in Cell units. */
@@ -253,5 +259,6 @@ export function buildPlayerView(m: MatchState, playerId: PlayerId): PlayerView {
     tends: visibleTends(m, playerId, fog),
     passengerEvents: visiblePassengerEvents(m, playerId, fog),
     production: productionView(m, playerId),
+    power: powerView(m, playerId),
   };
 }

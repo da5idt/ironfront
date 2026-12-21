@@ -21,6 +21,8 @@ export { TROOP_CARRIER, passengerRoom, isTroopCarrier, isInfantry } from "./tuni
 export { UNIT_STATS, BUILDING_STATS, isArmed, ECONOMY, PLACEMENT, TRAINING, OPPONENT, TICKS_PER_SECOND } from "./tuning";
 export { createRng, nextFloat, nextInt } from "./rng";
 export type { Rng } from "./rng";
+export { powerSupply, powerDraw } from "./tuning";
+export type { PowerView } from "./power";
 export { TRAINS } from "./training";
 export type { TrainingView } from "./training";
 export { canPlaceBuilding } from "./placement";
