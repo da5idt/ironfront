@@ -25,7 +25,7 @@ One fixed step of game time. The Match advances only in whole Ticks, at a fixed 
 _Avoid_: Frame, turn, update
 
 **Command**:
-An order a Player gives, such as move, attack, Attack-move, Tend, Board, Unload, harvest, build or train. The person playing and the Computer Opponent give the same Commands.
+An order a Player gives, such as move, attack, Attack-move, Tend, Board, Unload, harvest, build, train or Sell. The person playing and the Computer Opponent give the same Commands.
 _Avoid_: Action, input, order
 
 **Attack-move**:
@@ -35,6 +35,10 @@ _Avoid_: Aggressive move, a-move, assault
 **Tend**:
 A Command that sends support Units to one of the Player's own Units or Buildings to restore its health. Each Unit that can help the target walks until it is beside it and works until it is at full health, is gone, has moved too far off, or a new Command arrives. A Unit that cannot help that target ignores the Command, and a Tend on a target already at full health is rejected. An idle support Unit Tends the nearest target it can help by itself, but only one that is standing still, so it does not trail a marching group.
 _Avoid_: Assist, support (as a Command), treat, fix
+
+**Sell**:
+A Command that gives up one of the Player's own Buildings for half its cost in Credits, rounded down (tuning: `SELL.refundShare`), whatever its health. The Building is gone on the Command, with no countdown and no way back: its Cells are free, and Units still queued in it are refunded in full. The HQ cannot be sold. A sold Building is not a destroyed one: it leaves no rubble and raises no alert, though a Player whose last Building is sold has lost the Match all the same.
+_Avoid_: Scrap, salvage, demolish, recycle, refund (the Credits that come back are the refund; the Command is Sell)
 
 **Seek radius**:
 How far an idle support Unit looks, every so often, for a target to Tend by itself: an own Unit or Building below full health that it can help and that is standing still. To a Building it is measured from the nearest point of the footprint.

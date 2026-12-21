@@ -367,14 +367,14 @@ export function paintSold(frame: number): PixelBuffer {
   const mid = (SOLD_PX - 1) / 2;
   const t = frame / (SOLD_FRAMES - 1);
   // Out quickly, then it only thins.
-  const reach = (SOLD_PX / 2) * (0.55 + 0.45 * Math.sqrt(t));
+  const reach = (SOLD_PX / 2) * (0.7 + 0.3 * Math.sqrt(t));
   for (let y = 0; y < SOLD_PX; y++) {
     for (let x = 0; x < SOLD_PX; x++) {
-      // Flatter than it is wide: dust along the ground, not a ball of smoke.
-      const depth = 1 - Math.hypot(x - mid, (y - mid - 2) * 1.6) / reach;
+      // A little flatter than it is wide: dust billowing along the ground.
+      const depth = 1 - Math.hypot(x - mid, (y - mid - 1) * 1.2) / reach;
       if (depth <= 0) continue;
-      // It thins pixel by pixel from the first frame on, and fastest at its edge.
-      if (hash2(x, y, SOLD_SALT) < 0.12 + t * 1.05 - depth * 0.4) continue;
+      // Whole at first, then it thins pixel by pixel, fastest at its edge.
+      if (hash2(x, y, SOLD_SALT) < t * 1.2 - 0.1 - depth * 0.45) continue;
       const shade = depth + (hash2(x, y, SOLD_SALT + 1 + frame) - 0.5) * 0.3;
       setPixel(buf, x, y, shade > 0.5 ? smoke[3] : shade > 0.22 ? smoke[2] : ART.packedEarth[2]);
     }

@@ -59,7 +59,7 @@ describe("the Sell Command", () => {
     expect(getPlayerView(match, 1).buildings.some((b) => b.id === barracks)).toBe(false);
   });
 
-  it("frees its Cells: a new Building can be placed where it stood, and a Unit can walk there", () => {
+  it("frees its Cells: a new Building can be placed where it stood", () => {
     const { match, barracks } = withBarracks();
     issueCommand(match, 0, { type: "startBuilding", kind: "barracks" });
     run(match, BUILDING_STATS.barracks.buildTicks);

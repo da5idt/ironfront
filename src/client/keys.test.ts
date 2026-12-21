@@ -89,6 +89,14 @@ describe("Command keys", () => {
     expect(worksUnderScreen({ type: "unload" })).toBe(false);
   });
 
+  it("Delete and Backspace sell the selected Building, and do nothing under a screen or the help screen", () => {
+    expect(keyAction(press("Delete"))).toEqual({ type: "sell" });
+    // The key marked delete on a Mac laptop.
+    expect(keyAction(press("Backspace"))).toEqual({ type: "sell" });
+    expect(worksUnderScreen({ type: "sell" })).toBe(false);
+    expect(worksUnderHelp({ type: "sell" })).toBe(false);
+  });
+
   it("U is left to the browser with Ctrl, Cmd or Alt, where Ctrl+U shows the page's source", () => {
     for (const held of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
       expect(keyAction(press("KeyU", held))).toBeNull();
