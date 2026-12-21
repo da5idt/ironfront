@@ -16,6 +16,7 @@ import {
 } from "../../sim";
 import { openMap } from "../../sim/testing/maps";
 import { addTestBuilding, addTestUnit } from "../../sim/testing/setup";
+import type { ArsenalShares } from "../economy";
 import { createOpponent, type Opponent, THINK_EVERY_TICKS } from "../opponent";
 
 // Staging shared by the Computer Opponent's tests. `base` and
@@ -102,12 +103,13 @@ const OUTPOST: CellPos = { x: 32, y: 9 };
  * Opponent knows a Building to attack from its first view. The Match is left
  * alone until waves may be sent; then the Opponent thinks once on its own
  * view and its Commands are issued, so the wave is really on its way.
+ * `arsenal` is passed on to the Opponent.
  */
-export function opponentPastItsFirstWave(match: Match): Opponent {
+export function opponentPastItsFirstWave(match: Match, arsenal?: ArsenalShares): Opponent {
   addTestBuilding(match, 1, "barracks", OUTPOST);
   for (let i = 0; i < 6; i++) addTestUnit(match, 0, "rifleman", { x: OUTPOST.x - 2 + i, y: OUTPOST.y - 5 });
   while (getPlayerView(match, 0).tick < OPPONENT.firstWaveTick) advanceTick(match);
-  const opponent = createOpponent(0, 1);
+  const opponent = createOpponent(0, 1, arsenal);
   const given = play(match, opponent, 1);
   expect(given.some((g) => g.command.type === "attackMove")).toBe(true);
   return opponent;

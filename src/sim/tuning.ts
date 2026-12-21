@@ -509,15 +509,29 @@ export const OPPONENT = {
   /** Harvesters wanted per Refinery, and in all. */
   harvestersPerRefinery: 2,
   mostHarvesters: 5,
-  /** Army size (Riflemen and Raiders) the Opponent stops training at. */
+  /** Army size (Riflemen, Raiders, Tanks and Rocket Gunners together) the Opponent stops training at. */
   mostArmy: 40,
+  /**
+   * The share of that army the Opponent keeps as Tanks, and as Rocket Gunners, once its first wave has set off:
+   * while it has fewer than this share of its army, a Tank takes the Raider's turn at the Vehicle Factory, and a
+   * Rocket Gunner the Rifleman's at the Barracks (it needs a Vehicle Factory standing, like the person's). A
+   * wave takes the same share of itself, rounded up, from those waiting at home. With both at 0 it trains
+   * neither and plays as it did without them. Kept well under half: a Tank costs as much as nine Riflemen and
+   * both are nearly wasted on Infantry, so they stiffen a wave and do not replace it.
+   *
+   * The Match two Opponents play against each other in the tests is sensitive to these two. With them as they
+   * are it is over at Tick 26126 of the 36000 it is given (23431 with both at 0); of the twenty-four pairs
+   * tried, Tanks from 0.05 to 0.2 and Rocket Gunners from 0.05 to 0.3, six were not over in time.
+   */
+  tankShare: 0.1,
+  rocketGunnerShare: 0.2,
   /** Medics kept at the rally point; a loss is trained again. */
   mostMedics: 2,
   /** Mechanics kept for the base; a loss is trained again. */
   mostMechanics: 2,
   /** Troop Carriers kept for the attack waves: one, as a wave takes one at most. */
   mostTroopCarriers: 1,
-  /** Longest a wave waits at home for its Riflemen to Board; then it leaves with whoever is aboard. */
+  /** Longest a wave waits at home for its Infantry to Board; then it leaves with whoever is aboard. */
   boardTicks: 12 * TICKS_PER_SECOND,
   /** Units each training Building keeps queued; a short queue keeps Credits free for the build order. */
   queueDepth: 2,
@@ -559,7 +573,7 @@ export const OPPONENT = {
   parkedWithinCells: 3,
   /**
    * How near its Parking Cell, in Cells, a Troop Carrier that found no way onto it still counts as parked where it
-   * stopped: about as far as the rally point is, so the Riflemen who Board it have a short walk and it is still at home.
+   * stopped: about as far as the rally point is, so the Infantry who Board it have a short walk and it is still at home.
    */
   parkedNoWayCells: 8,
   /** How long a Troop Carrier that stopped farther from its Parking Cell than that waits before it is sent there again. */

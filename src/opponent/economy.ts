@@ -215,11 +215,60 @@ function nonFightersWanted(view: PlayerView): UnitKind[] {
 }
 
 /**
+ * The share of its army the Opponent keeps as each of the kinds it mixes in
+ * beside its Riflemen and Raiders. The tuning file's numbers unless a caller
+ * gives its own; all 0 is the Opponent without them.
+ */
+export interface ArsenalShares {
+  readonly tank: number;
+  readonly rocketGunner: number;
+}
+
+export const TUNED_ARSENAL: ArsenalShares = { tank: OPPONENT.tankShare, rocketGunner: OPPONENT.rocketGunnerShare };
+
+/**
+ * The mixed-in kinds, each with the kind whose turn it takes: the one the
+ * same Building trains, so a think asks no Building for more than it did
+ * before (the Vehicle Factory's queue is no longer than the kinds it was
+ * already asked for at once).
+ */
+const MIXED_IN: readonly { readonly kind: keyof ArsenalShares; readonly inPlaceOf: UnitKind }[] = [
+  { kind: "tank", inPlaceOf: "raider" },
+  { kind: "rocketGunner", inPlaceOf: "rifleman" },
+];
+
+/**
+ * The army kinds to train next, most wanted first, or none once the army is
+ * at its limit: whichever of Raiders and Riflemen is short of one Raider to
+ * two Riflemen, then the other. While the army holds fewer Tanks than their
+ * share a Tank takes the Raider's turn, and a Rocket Gunner the Rifleman's
+ * likewise; a kind taking a turn goes first, as it is the dearer one and is
+ * saved for.
+ *
+ * They are mixed in only once the first wave has set off, like the support
+ * Units: a Tank costs nine Riflemen, so one wanted any sooner leaves that
+ * wave a much smaller army at home behind it, and the opening of a Match is to
+ * be what it was. A kind that is locked takes no turn (the Rocket Gunner
+ * while there is no Vehicle Factory), so the Barracks goes on with Riflemen.
+ */
+function armyWanted(view: PlayerView, waves: WaveNeeds, arsenal: ArsenalShares): UnitKind[] {
+  const riflemen = owned(view, "rifleman");
+  const raiders = owned(view, "raider");
+  const mixedIn = MIXED_IN.map((mix) => ({ ...mix, has: owned(view, mix.kind) }));
+  const army = riflemen + raiders + mixedIn.reduce((n, { has }) => n + has, 0);
+  if (army >= OPPONENT.mostArmy) return [];
+  const turns: readonly UnitKind[] = raiders * 2 < riflemen ? RAIDER_FIRST : RIFLEMAN_FIRST;
+  if (!waves.firstWaveSent) return [...turns];
+  const taking = mixedIn.filter(({ kind, has }) => has < arsenal[kind] * army && !view.locked.units[kind]);
+  const taken = new Set(taking.map(({ inPlaceOf }) => inPlaceOf));
+  return [...taking.map(({ kind }) => kind), ...turns.filter((kind) => !taken.has(kind))];
+}
+
+/**
  * Queues at most one Unit of each kind per think, in order of need: Harvesters
- * up to the target, then whichever of Raiders and Riflemen is short of one
- * Raider to two Riflemen. When the most needed Unit can't be paid for yet the
- * Opponent saves for it rather than spending on the next, so Raiders and
- * Harvesters aren't crowded out by cheap Riflemen.
+ * up to the target, then the army (armyWanted). When the most needed Unit
+ * can't be paid for yet the Opponent saves for it rather than spending on the
+ * next, so Tanks, Raiders and Harvesters aren't crowded out by cheap Riflemen.
  *
  * Medics, Mechanics and the Troop Carrier are wanted only once the build order
  * stands and the first wave has set off, so the opening of a Match is what it was
@@ -229,15 +278,13 @@ function nonFightersWanted(view: PlayerView): UnitKind[] {
  * never. Otherwise, and for the others, they come last, from what the army
  * leaves over.
  */
-export function trainCommands(view: PlayerView, waves: WaveNeeds): Command[] {
+export function trainCommands(view: PlayerView, waves: WaveNeeds, arsenal: ArsenalShares = TUNED_ARSENAL): Command[] {
   const own = ownBuildings(view);
-  const riflemen = owned(view, "rifleman");
-  const raiders = owned(view, "raider");
   const nonFighters = waves.firstWaveSent && nextInOrder(own) === null ? nonFightersWanted(view) : [];
   const wants: UnitKind[] = [];
   if (owned(view, "harvester") < harvestersWanted(view)) wants.push("harvester");
   if (waves.nextWaveCovered) wants.push(...nonFighters.splice(0, 1));
-  if (riflemen + raiders < OPPONENT.mostArmy) wants.push(...(raiders * 2 < riflemen ? RAIDER_FIRST : RIFLEMAN_FIRST));
+  wants.push(...armyWanted(view, waves, arsenal));
   wants.push(...nonFighters);
   // A Harvester pays for itself, so it may spend what the build order holds back;
   // everything else leaves a Harvester's worth while Harvesters are short.
