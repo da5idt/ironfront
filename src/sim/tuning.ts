@@ -566,6 +566,12 @@ export const OPPONENT = {
   parkAgainTicks: 30 * TICKS_PER_SECOND,
   /** How many Cells of walking a route through a Wall counts as, so a route through one Wall is taken before one through two. */
   wallSteps: 4,
+  /**
+   * How many times a wave Unit must have ended short of the goal it was sent at before the Opponent doubts the
+   * way it remembers and trusts only ground in sight: twice, once on its Attack-move and once sent at the goal
+   * itself, so a Unit held up once by the crowd at a gap breaks no Wall.
+   */
+  wallDoubtStands: 2,
 } as const;
 
 export const TRAINING = {

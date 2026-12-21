@@ -52,6 +52,8 @@ interface UnitNotes {
   lastCargo: number;
   /** Thinks in a row it has not moved (and, for a Harvester, its cargo not changed). */
   still: number;
+  /** Times a wave has found it standing idle short of the goal it was last sent at. */
+  short: number;
 }
 
 /** How near the gathering point a wave Unit counts as arrived. */
@@ -140,7 +142,7 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
   function note(u: UnitView): UnitNotes {
     let n = notes.get(u.id);
     if (!n) {
-      n = { role: "home", target: null, lastX: u.x, lastY: u.y, lastCargo: u.cargo, still: 0 };
+      n = { role: "home", target: null, lastX: u.x, lastY: u.y, lastCargo: u.cargo, still: 0, short: 0 };
       notes.set(u.id, n);
       return n;
     }
@@ -448,7 +450,8 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
    * Building's walls: a Unit standing with nothing in range is told to attack
    * the Building itself, or, when the Player has seen no way to it, to attack
    * the Wall that stands in the way; once a Wall the wave was set on is down,
-   * the wave goes on by Attack-move.
+   * the wave goes on by Attack-move. A Unit that ends short again and again is
+   * taken to have no way, whatever is remembered of ground now out of sight.
    */
   function waveCommands(view: PlayerView, units: readonly UnitView[]): Command[] {
     const enemyBuildings = enemyTargets(view);
@@ -471,7 +474,9 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
       const isNewGoal = goal.id !== n.target;
       const standsIdle = n.still >= STUCK_THINKS && !(wall ? inRange(view, u, wall.id) : hasEnemyInRange(view, u));
       if (wall ? !wayOpened && !standsIdle : !isNewGoal && !standsIdle) continue;
-      const inTheWay = standsIdle ? wallInTheWay(view, u, goal) : null;
+      // Idle again on the goal it was already sent at: the way remembered is not one the Unit finds.
+      n.short = standsIdle && !isNewGoal ? n.short + 1 : 0;
+      const inTheWay = standsIdle ? wallInTheWay(view, u, goal, n.short >= OPPONENT.wallDoubtStands) : null;
       if (inTheWay) {
         n.target = inTheWay.id;
         n.still = 0;

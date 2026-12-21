@@ -76,6 +76,27 @@ function baseWithAnArmy(map: MapDef = mapWithLookout()): Match {
   return match;
 }
 
+/**
+ * Shows Player 0 the open ground where the ring will stand, before any Wall is
+ * there: Riflemen of its own every 4 Cells over the ring's area, gone again
+ * after a look, so every Cell of it is remembered as empty.
+ */
+function exploreRingArea(match: Match): void {
+  const scouts: number[] = [];
+  for (let y = RING.top; y <= RING.bottom; y += 4) {
+    for (let x = RING.left; x <= RING.right; x += 4) {
+      if (Math.abs(x - LOOKOUT.x) > 1 || Math.abs(y - LOOKOUT.y) > 1) scouts.push(addTestUnit(match, 0, "rifleman", { x, y }));
+    }
+  }
+  play(match, createOpponent(0, 2), 2);
+  for (const id of scouts) setTestUnitHp(match, id, 0);
+  play(match, createOpponent(0, 2), 2);
+  const { visibility, width } = getPlayerView(match, 0).map;
+  for (let y = RING.top; y <= RING.bottom; y++) {
+    for (let x = RING.left; x <= RING.right; x++) expect(visibility[y * width + x], `${x},${y}`).not.toBe("unexplored");
+  }
+}
+
 /** The attack Commands given on a Wall, each with the Wall's id. */
 function attacksOnWalls(given: readonly Given[], wallIds: ReadonlySet<number>): Given[] {
   return given.filter((g) => g.command.type === "attack" && wallIds.has(g.command.targetId));
@@ -157,6 +178,38 @@ describe("Computer Opponent's wave against a base behind Walls", () => {
     expect(onWalls.length).toBeGreaterThan(0);
     for (const g of onWalls) expect(g.tick).toBeGreaterThanOrEqual(firstWallSeen!);
     expect(outpost(match)).toBeUndefined();
+  });
+
+  it("destroys a Wall of a closed ring that went up over ground it had seen open", () => {
+    const match = baseWithAnArmy();
+    addTestBuilding(match, 1, "barracks", OUTPOST);
+    exploreRingArea(match);
+    ringOfWalls(match);
+    addTestUnit(match, 0, "rifleman", LOOKOUT);
+    const walls = ids(theirWalls(match));
+    // The Walls out of the lookout's sight stand on Cells it remembers as empty.
+    expect(knownWalls(match).length).toBeLessThan(walls.size / 2);
+
+    const given = play(match, createOpponent(0, 1), FIRST_WAVE_AND_A_FIGHT, { done: () => outpost(match) === undefined });
+
+    expect(attacksOnWalls(given, walls).length).toBeGreaterThan(0);
+    expect(theirWalls(match).length).toBeLessThan(walls.size);
+    expect(outpost(match)).toBeUndefined();
+  });
+
+  it("gets in, by the gap or through a Wall, when a ring with one gap went up over ground it had seen open", () => {
+    const match = baseWithAnArmy();
+    addTestBuilding(match, 1, "barracks", OUTPOST);
+    exploreRingArea(match);
+    ringOfWalls(match, [FAR_SIDE]);
+    addTestUnit(match, 0, "rifleman", LOOKOUT);
+    const walls = ids(theirWalls(match));
+
+    play(match, createOpponent(0, 1), FIRST_WAVE_AND_A_FIGHT, { done: () => outpost(match) === undefined });
+
+    expect(outpost(match)).toBeUndefined();
+    // By the gap, or through one Wall where it stood: it does not take the ring down.
+    expect(walls.size - theirWalls(match).length).toBeLessThanOrEqual(2);
   });
 
   it("sends no wave while a Wall is all it knows of the other Player", () => {

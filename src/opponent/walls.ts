@@ -42,8 +42,13 @@ export function enemyWall(view: PlayerView, id: number | null): BuildingView | n
  * a Unit by any way there is, seen or not, so a Unit that stopped short with
  * no way in what its Player has seen is one with no way at all. The route the
  * Wall is picked from may cross Unexplored ground, where nothing is known to stand.
+ *
+ * With `doubted`, a way counts only over Cells the Player sees now. That is
+ * for a Unit that keeps ending short though a way is remembered: a Wall built
+ * since on a Cell last seen empty is unknown until it is seen again, so the
+ * Unit standing there is the sign that the remembered way is closed.
  */
-export function wallInTheWay(view: PlayerView, from: Vec, goal: BuildingView): BuildingView | null {
+export function wallInTheWay(view: PlayerView, from: Vec, goal: BuildingView, doubted = false): BuildingView | null {
   const walls = view.buildings.filter((b) => b.owner !== view.playerId && !buildingTraits(b.kind).countsForVictory);
   if (walls.length === 0) return null;
   const { width, height, terrain, visibility } = view.map;
@@ -57,6 +62,10 @@ export function wallInTheWay(view: PlayerView, from: Vec, goal: BuildingView): B
   const end: CellPos = { x: goal.x, y: goal.y };
   const ground = (x: number, y: number): boolean => isPassableTerrain(terrain[cellIndexIn(view.map, x, y)]!);
   const arrives = (path: readonly CellPos[] | null): boolean => on.get(cellOf(path?.at(-1), width)) === goal;
+  const seen = (x: number, y: number): boolean => {
+    const v = visibility[y * width + x];
+    return doubted ? v === "visible" : v !== "unexplored";
+  };
 
   const seenWay = findPath(
     {
@@ -64,7 +73,7 @@ export function wallInTheWay(view: PlayerView, from: Vec, goal: BuildingView): B
       height,
       walkable: (x, y) => {
         const b = on.get(y * width + x);
-        return ground(x, y) && (b === undefined || b === goal) && visibility[y * width + x] !== "unexplored";
+        return ground(x, y) && (b === undefined || b === goal) && seen(x, y);
       },
       cost: () => 1,
     },
