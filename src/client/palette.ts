@@ -53,3 +53,8 @@ export const MINIMAP_FRAME = "#f2f2f2";
 /** The Victory, defeat and Paused screens. */
 export const SCREEN_DIM = "rgba(0, 0, 0, 0.6)";
 export const SCREEN_TONES = { good: "#7fe07f", bad: "#f06a55", neutral: "#f2f2f2" } as const;
+
+/** The help screen: a list's heading, what a line's key or click does, and the tint behind every other line. */
+export const HELP_HEADING = "#f0c040";
+export const HELP_DOES = "#c8ccd2";
+export const HELP_ROW_TINT = "rgba(255, 255, 255, 0.04)";
