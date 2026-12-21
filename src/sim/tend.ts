@@ -1,4 +1,4 @@
-import { distanceTo } from "./combat";
+import { distanceTo, targetClass } from "./combat";
 import type { CommandResult } from "./commands";
 import { OK, reject } from "./commands";
 import type { CommandHandler } from "./handlers";
@@ -6,7 +6,7 @@ import { claimedCells, type MovePlan, planMove, stepAlong, unitCell } from "./mo
 import type { BuildingState, MatchState, UnitState } from "./state";
 import { cellIndex, isUnit, isWalkable, ownUnits } from "./state";
 import { BUILDING_STATS, TEND, TEND_RATES, tendRate, TICKS_PER_SECOND, UNIT_STATS } from "./tuning";
-import type { CellPos, EntityId, PlayerId, TendTargetClass, Vec } from "./types";
+import type { CellPos, EntityId, PlayerId, Vec } from "./types";
 
 // Support Units restoring health to their own Player's Units and Buildings. Rules:
 // - What a Unit can help, and how fast, is a number per Unit kind and target
@@ -68,10 +68,6 @@ export interface Tending {
 
 function startTend(u: UnitState, t: TendTarget): void {
   u.order = { type: "tend", targetId: t.id, targetFrom: { x: t.x, y: t.y }, unitFrom: { x: u.x, y: u.y }, walk: null, workedTicks: 0 };
-}
-
-function targetClass(t: TendTarget): TendTargetClass {
-  return isUnit(t) ? UNIT_STATS[t.kind].class : "building";
 }
 
 function maxHp(t: TendTarget): number {

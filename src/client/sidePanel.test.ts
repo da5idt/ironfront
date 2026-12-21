@@ -70,7 +70,7 @@ describe("pressing a side panel button by key", () => {
     });
   });
 
-  it("with a Vehicle Factory selected, trains a Raider on the first key, a Harvester on the second and a Troop Carrier on its last button", () => {
+  it("with a Vehicle Factory selected, trains a Raider on the first key, a Harvester on the second, a Troop Carrier on the fourth and a Tank on its last button, the fifth (B)", () => {
     const view = panelView(10_000);
     expect(sidePanelPress(view, 3, AREA, { index: 0 }, "left")).toEqual({
       type: "command",
@@ -80,10 +80,16 @@ describe("pressing a side panel button by key", () => {
       type: "command",
       command: { type: "train", buildingId: 3, kind: "harvester" },
     });
-    const last = TRAINS.vehicleFactory!.length - 1;
-    expect(sidePanelPress(view, 3, AREA, { index: last }, "left")).toEqual({
+    expect(sidePanelPress(view, 3, AREA, { index: 3 }, "left")).toEqual({
       type: "command",
       command: { type: "train", buildingId: 3, kind: "troopCarrier" },
+    });
+    const last = TRAINS.vehicleFactory!.length - 1;
+    const b = { code: "KeyB", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
+    expect(keyAction(b)).toEqual({ type: "menuButton", index: last });
+    expect(sidePanelPress(view, 3, AREA, { index: last }, "left")).toEqual({
+      type: "command",
+      command: { type: "train", buildingId: 3, kind: "tank" },
     });
     // No button past the last: the next key does nothing.
     expect(sidePanelPress(view, 3, AREA, { index: last + 1 }, "left")).toBeNull();

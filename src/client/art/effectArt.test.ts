@@ -82,6 +82,7 @@ describe("blasts", () => {
     expect(impactBlast("rifle")).toBe("rifleImpact");
     expect(impactBlast("raiderGun")).toBe("raiderGunImpact");
     expect(impactBlast("turretCannon")).toBe("turretCannonImpact");
+    expect(impactBlast("tankCannon")).toBe("tankCannonImpact");
     // A shot from out of sight names no weapon.
     expect(impactBlast(null)).toBe("raiderGunImpact");
     expect(BLASTS.turretCannonImpact.radius).toBeGreaterThan(BLASTS.raiderGunImpact.radius);
@@ -91,7 +92,7 @@ describe("blasts", () => {
 
 describe("muzzle flashes", () => {
   it("point along each of the 16 facings and grow with the gun", () => {
-    for (const weapon of ["rifle", "raiderGun", "turretCannon"] as const) {
+    for (const weapon of ["rifle", "raiderGun", "turretCannon", "tankCannon"] as const) {
       const seen = new Set<string>();
       for (let facing = 0; facing < 16; facing++) {
         const buf = paintMuzzle(weapon, facing, 0);

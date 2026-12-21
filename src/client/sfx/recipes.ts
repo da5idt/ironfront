@@ -49,6 +49,7 @@ export const SOUND_NAMES = [
   "rifle",
   "raiderGun",
   "turretCannon",
+  "tankCannon",
   "impact",
   "smallExplosion",
   "largeExplosion",
@@ -92,6 +93,15 @@ export const RECIPES: Record<SoundName, Recipe> = {
       { kind: "tone", wave: "sine", start: 0, duration: 0.32, gain: 0.6, from: 120, to: 38 },
       { kind: "noise", filter: "lowpass", start: 0, duration: 0.4, gain: 0.6, from: 1800, to: 140 },
       { kind: "noise", filter: "highpass", start: 0, duration: 0.03, gain: 0.25, from: 3000, to: 2000 },
+    ],
+  },
+  // A hard crack and a short, tight thump: a high-speed gun on a hull, where the Turret's is a boom that rolls on.
+  tankCannon: {
+    cap: 2,
+    layers: [
+      { kind: "noise", filter: "highpass", start: 0, duration: 0.04, gain: 0.4, from: 4200, to: 2400 },
+      { kind: "tone", wave: "triangle", start: 0, duration: 0.2, gain: 0.55, from: 190, to: 52 },
+      { kind: "noise", filter: "bandpass", q: 0.9, start: 0.01, duration: 0.26, gain: 0.5, from: 1500, to: 260 },
     ],
   },
   // A small bright tick where a shot lands.

@@ -30,8 +30,8 @@ describe("the Troop Carrier", () => {
   it("is trained at the Vehicle Factory, after the Raider and the Harvester, and nowhere else", () => {
     const trained = TRAINS.vehicleFactory!;
     expect(trained.slice(0, 2)).toEqual(["raider", "harvester"]);
-    // Last in the panel, whatever else the Vehicle Factory comes to train before it.
-    expect(trained.at(-1)).toBe("troopCarrier");
+    // Fourth in the panel, after the Mechanic; the Tank follows it.
+    expect(trained[3]).toBe("troopCarrier");
     expect(
       Object.entries(TRAINS)
         .filter(([, kinds]) => kinds.includes("troopCarrier"))

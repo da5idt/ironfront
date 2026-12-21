@@ -37,7 +37,16 @@ export const UNIT_FRAMES: Readonly<Record<UnitKind, number>> = {
   raider: WHEEL_FRAMES,
   harvester: HARVESTER_LOADS * WHEEL_FRAMES,
   troopCarrier: WHEEL_FRAMES,
+  tank: WHEEL_FRAMES,
 };
+
+/**
+ * True for a kind whose gun is on a turret: a sprite of its own, laid over
+ * the hull, that turns to what it fires at while the hull faces the way it drives.
+ */
+export function hasTurret(kind: UnitKind): boolean {
+  return kind === "tank";
+}
 
 /**
  * Which frame shows. `phase` is how far through its step cycle a moving Unit
@@ -51,6 +60,7 @@ export function unitFrame(kind: UnitKind, phase: number | null, load: number): n
       return phase === null ? ON_FOOT_STAND : ON_FOOT_CYCLE[phase % STEP_PHASES]!;
     case "raider":
     case "troopCarrier":
+    case "tank":
       return phase === null ? 0 : phase % WHEEL_FRAMES;
     case "harvester":
       return load * WHEEL_FRAMES + (phase === null ? 0 : phase % WHEEL_FRAMES);
@@ -164,6 +174,47 @@ function troopCarrierParts(colours: Ramp, roll: number): Part[] {
   ];
 }
 
+/**
+ * Tank: a broad hull between two full-length tracks, wider and longer than
+ * a Raider. The tracks are its outline down both sides, where the Troop
+ * Carrier's side plates are in its Player's colour and the Harvester carries
+ * a bin and a scoop. An engine grille at the back and a dark ring amidships
+ * for the turret, which is a sprite of its own (paintTankTurret).
+ */
+function tankParts(colours: Ramp, roll: number): Part[] {
+  const tread = treads(roll);
+  return [
+    { z: 0, has: (x, y) => x >= -6.8 && x <= 6.8 && Math.abs(y) >= 2.7 && Math.abs(y) <= 4.7, ramp: tread },
+    block(1, -6.2, 6.2, 2.9, colours),
+    // The grille's slats run across the hull.
+    { z: 1.5, has: (x, y) => x >= -5.6 && x <= -3.4 && Math.abs(y) <= 2, ramp: (x) => (Math.floor(x + 20) % 2 === 0 ? HOLD : STEEL) },
+    { z: 1.5, has: (x, y) => x ** 2 + y ** 2 <= 2.9 ** 2, ramp: () => GUNMETAL },
+  ];
+}
+
+/** How far from the turret's middle the Tank's cannon reaches, in art pixels: well past a Raider's gun, and inside the sprite at every facing. */
+const CANNON_REACH = 7.5;
+
+/**
+ * The Tank's turret facing one of the 16 ways: a squat block in its Player's
+ * colours with a hatch, and a long cannon. It is centred on the sprite's
+ * middle, where the hull's ring is, so it turns on the spot.
+ */
+export function paintTankTurret(owner: PlayerId, facing: number): PixelBuffer {
+  const buf = createPixelBuffer(UNIT_SPRITE_PX, UNIT_SPRITE_PX);
+  const way = ((facing % FACINGS) + FACINGS) % FACINGS;
+  const colours = ART.player[owner];
+  const parts: Part[] = [
+    // Cut off at the front corners, so it reads as a turret and not a second hull.
+    { z: 1, has: (x, y) => x >= -2.6 && x <= 2.4 && Math.abs(y) <= 2.4 - Math.max(0, x - 0.8) * 0.6, ramp: () => colours },
+    { z: 2, has: (x, y) => (x + 1) ** 2 + y ** 2 <= 1.1 ** 2, ramp: () => GUNMETAL },
+  ];
+  paintParts(buf, parts, way);
+  for (const [x, y] of ray(way, 2.4, CANNON_REACH)) setPixel(buf, x, y, ART.steelShine);
+  outline(buf);
+  return buf;
+}
+
 /** Points across one pixel that are tested against the blocks, so a turned edge lands on the nearer side. */
 const SAMPLES = [-1 / 3, 0, 1 / 3];
 
@@ -270,6 +321,12 @@ function paintTroopCarrier(buf: PixelBuffer, colours: Ramp, facing: number, fram
   const a = (facing / FACINGS) * Math.PI * 2;
   const barrel = ray(facing, 1.6, 4.4, Math.cos(a) * CUPOLA_AHEAD, Math.sin(a) * CUPOLA_AHEAD);
   for (const [x, y] of barrel) setPixel(buf, x, y, ART.steelShine);
+  outline(buf);
+}
+
+/** The hull only: the turret is laid over it when it is drawn, as it turns by itself. */
+function paintTank(buf: PixelBuffer, colours: Ramp, facing: number, frame: number): void {
+  paintParts(buf, tankParts(colours, frame % WHEEL_FRAMES), facing);
   outline(buf);
 }
 
@@ -479,7 +536,7 @@ function castShadow(buf: PixelBuffer): void {
   for (const [x, y] of cast) setPixel(buf, x, y, ART.fog, SHADOW_ALPHA);
 }
 
-const SALT: Readonly<Record<UnitKind, number>> = { rifleman: 71, raider: 72, harvester: 73, medic: 74, troopCarrier: 75, mechanic: 76 };
+const SALT: Readonly<Record<UnitKind, number>> = { rifleman: 71, raider: 72, harvester: 73, medic: 74, troopCarrier: 75, mechanic: 76, tank: 77 };
 
 const PAINTERS: Readonly<Record<UnitKind, (buf: PixelBuffer, colours: Ramp, facing: number, frame: number) => void>> = {
   rifleman: paintRifleman,
@@ -488,6 +545,7 @@ const PAINTERS: Readonly<Record<UnitKind, (buf: PixelBuffer, colours: Ramp, faci
   raider: paintRaider,
   harvester: paintHarvester,
   troopCarrier: paintTroopCarrier,
+  tank: paintTank,
 };
 
 /** One frame of a Unit in its owner's colours, facing one of the 16 ways; `damaged` gives its look below half health. */
