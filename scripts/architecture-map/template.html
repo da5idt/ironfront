@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code map · Ironfront</title>
+<meta name="description" content="An interactive architecture map of the Ironfront game's code. Modules are boxes grouped by area, with arrows from each module to what it imports and a bar for its size in lines. Point at a box or an arrow to highlight its connections and read what it does. Also called a dependency graph or code map.">
+<link rel="stylesheet" href="docs.css">
+<style>
+/* The map itself. Colours, fonts and the top bar come from docs.css. */
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; padding: 10px 16px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend svg { flex: none; }
+.scroll { overflow-x: auto; padding: 8px; }
+#map { display: block; width: 100%; min-width: 1120px; height: auto; font-family: var(--mono); }
+.band { fill: var(--gc); fill-opacity: .07; stroke: var(--gc); stroke-opacity: .28; }
+.band-label { fill: var(--muted); font-size: 9.5px; letter-spacing: .09em; font-weight: 500; }
+.node { cursor: pointer; outline: none; }
+.node .box { fill: var(--card); stroke: var(--line); }
+.node .stripe { fill: var(--gc); }
+.node .name { fill: var(--ink); font-size: 11px; font-weight: 600; }
+.node .track { fill: var(--line); }
+.node .fill { fill: var(--gc); }
+.node .num { fill: var(--muted); font-size: 9px; }
+.node.hub .box { fill: var(--hub); stroke: var(--hub); }
+.node.hub .name { fill: var(--hub-ink); }
+.node.hub .num { fill: var(--hub-ink); opacity: .7; }
+.node.hub .track { fill: var(--hub-ink); opacity: .25; }
+.node.hub .fill { fill: var(--hub-ink); }
+.node.bar .box { fill: var(--line); fill-opacity: .55; stroke: var(--edge); }
+.node.bar .note { fill: var(--muted); font-size: 9.5px; font-family: var(--font); }
+.node:focus-visible .box { stroke: var(--ink); stroke-width: 2; }
+.edge path.wire { fill: none; stroke: var(--edge); stroke-width: 1; stroke-opacity: .55; }
+.edge.typed path.wire { stroke-dasharray: 3 3; }
+.edge polygon { fill: var(--edge); fill-opacity: .7; }
+.edge path.hit { fill: none; stroke: transparent; stroke-width: 9; cursor: help; }
+#map.focus .node, #map.focus .band, #map.focus .band-label { opacity: .22; }
+#map.focus .edge { opacity: .07; }
+#map.focus .node.on { opacity: 1; }
+#map.focus .node.self .box { stroke: var(--ink); stroke-width: 2; }
+#map.focus .node.hub.self .box { stroke: var(--incoming); }
+#map.focus .edge.out, #map.focus .edge.in { opacity: 1; }
+#map.focus .edge.out path.wire { stroke: var(--ink); stroke-opacity: 1; stroke-width: 1.6; }
+#map.focus .edge.out polygon { fill: var(--ink); fill-opacity: 1; }
+#map.focus .edge.in path.wire { stroke: var(--incoming); stroke-opacity: 1; stroke-width: 1.6; }
+#map.focus .edge.in polygon { fill: var(--incoming); fill-opacity: 1; }
+#map .node, #map .edge, #map .band { transition: opacity .12s; }
+@media (prefers-reduced-motion: reduce) { #map .node, #map .edge, #map .band { transition: none; } }
+#tip { position: fixed; z-index: 10; max-width: 340px; background: var(--hub); color: var(--hub-ink); border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.4; pointer-events: none; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+#tip[hidden] { display: none; }
+#tip b { font-family: var(--mono); font-size: 13px; }
+#tip .sub { opacity: .75; }
+#tip ul { margin: 6px 0 0; padding: 0; list-style: none; font-family: var(--mono); font-size: 11.5px; }
+#tip li { display: flex; justify-content: space-between; gap: 16px; }
+#tip li span:last-child { opacity: .7; font-variant-numeric: tabular-nums; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.pad { padding: 18px 20px; }
+main.wide h2 { font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 0 0 12px; }
+.groups { display: grid; grid-template-columns: max-content 1fr max-content; gap: 9px 16px; align-items: center; }
+.groups .g { display: flex; align-items: center; gap: 9px; font-weight: 500; }
+.groups .g i { width: 10px; height: 10px; border-radius: 2px; background: var(--gc); flex: none; }
+.groups .g small { color: var(--muted); font-weight: 400; font-size: 13px; }
+.groups .meter { height: 5px; border-radius: 3px; background: var(--gc); min-width: 3px; }
+.groups .n { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+ol.steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; counter-reset: s; }
+ol.steps li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; counter-increment: s; }
+ol.steps li::before { content: counter(s); width: 22px; height: 22px; border-radius: 50%; background: var(--hub); color: var(--hub-ink); font-size: 11.5px; font-weight: 600; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+ol.steps .where { color: var(--muted); font-family: var(--mono); font-size: 12px; margin-left: 6px; }
+ol.steps .how { display: block; color: var(--muted); font-size: 13px; }
+main.wide footer { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header class="topbar"><nav aria-label="Docs">
+  <a class="brand" href="index.html">Ironfront</a>
+  <a class="page" href="index.html">The game</a>
+  <a class="page" href="how-to-play.html">How to play</a>
+  <a class="page" href="roadmap.html">Roadmap</a>
+  <a class="page" href="how-we-built-it.html">How we built it</a>
+  <a class="page" href="code-map.html" aria-current="page">Code map</a>
+  <a class="play" href="../">Play</a>
+</nav></header>
+<main class="wide">
+  <header>
+    <h1>Code map</h1>
+    <p class="lede" id="lede"></p>
+  </header>
+
+  <section class="card" aria-label="Module map">
+    <div class="legend">
+      <span><svg width="34" height="10" aria-hidden="true"><path d="M1 5H27" stroke="currentColor" fill="none"/><path d="M33 5l-7-3.5v7z" fill="currentColor"/></svg>imports from</span>
+      <span><svg width="34" height="10" aria-hidden="true"><path d="M1 5H27" stroke="currentColor" fill="none" stroke-dasharray="3 3"/><path d="M33 5l-7-3.5v7z" fill="currentColor"/></svg>imports types only</span>
+      <span><svg width="30" height="10" aria-hidden="true"><rect x="0" y="3.5" width="30" height="3" rx="1.5" fill="currentColor" opacity=".3"/><rect x="0" y="3.5" width="13" height="3" rx="1.5" fill="currentColor"/></svg>size in lines</span>
+      <span>Point at a box or an arrow. Click a box to keep it lit.</span>
+    </div>
+    <div class="scroll"><svg id="map" role="img" aria-label="Ironfront's modules grouped by area, with arrows from each module to the modules it imports."></svg></div>
+  </section>
+
+  <div class="cols">
+    <section class="card pad">
+      <h2>Groups</h2>
+      <div class="groups" id="groups"></div>
+    </section>
+    <section class="card pad">
+      <h2>A frame, in order</h2>
+      <ol class="steps">
+        <li><div>Spend real time in whole Ticks<span class="where">Tick clock</span><span class="how">stepClock, at 20 Ticks a second, at most 5 in one frame</span></div></li>
+        <li><div>The Computer Opponent thinks<span class="where">Opponent</span><span class="how">opponent.think reads its own Player view and its Commands go through issueCommand</span></div></li>
+        <li><div>Advance the Match one Tick<span class="where">Match</span><span class="how">advanceTick runs the rules listed under Inside a Tick</span></div></li>
+        <li><div>Take the Player's view<span class="where">Player view</span><span class="how">getPlayerView, cut down by Fog of War</span></div></li>
+        <li><div>Move the presentation on and play what happened<span class="where">Presentation, Sound effects, Alerts</span><span class="how">present turns the view into events, and each event has its sound or spoken alert</span></div></li>
+        <li><div>Draw<span class="where">Renderer</span><span class="how">every frame, interpolated between Ticks</span></div></li>
+      </ol>
+    </section>
+    <section class="card pad">
+      <h2>Inside a Tick, in order</h2>
+      <ol class="steps" id="tick"></ol>
+    </section>
+  </div>
+  <footer id="foot"></footer>
+</main>
+<div id="tip" hidden></div>
+
+<script>
+const DATA = /*DATA*/null;
+
+// ---- geometry ----
+const X0 = 24, PITCH = 136, NW = 118, NH = 40, W = X0 * 2 + 9 * PITCH - (PITCH - NW);
+const ROW_Y = [40, 146, 216, 286, 382, 482, 582, 652];
+const BAR_Y = 748, BAR_H = 36, H = BAR_Y + BAR_H + 26;
+const NS = "http://www.w3.org/2000/svg";
+const fmt = n => n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n);
+const el = (tag, attrs, parent, text) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+};
+
+const byId = {};
+for (const n of DATA.nodes) {
+  n.x = X0 + n.col * PITCH; n.y = ROW_Y[n.row]; n.w = NW + (n.span - 1) * PITCH; n.h = NH;
+  byId[n.id] = n;
+}
+const barX0 = X0 + PITCH, barW = (6 * PITCH + NW - 2 * 14) / 3;
+DATA.bars.forEach((b, i) => { b.x = barX0 + i * (barW + 14); b.y = BAR_Y; b.w = barW; b.h = BAR_H; b.isBar = true; byId[b.id] = b; });
+
+const svg = document.getElementById("map");
+svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+// ---- group bands ----
+const bandLayer = el("g", {}, svg);
+const BANDS = [
+  ["app", 4, 5, 0, 0], ["data", 8, 8, 0, 0], ["input", 0, 1, 1, 3], ["draw", 2, 4, 1, 3], ["sound", 5, 6, 1, 3], ["ai", 7, 8, 1, 3],
+  ["core", 1, 6, 5, 5], ["rules", 1, 7, 6, 7],
+];
+const groupLabel = Object.fromEntries(DATA.groups.map(g => [g.id, g.label]));
+for (const [g, c0, c1, r0, r1] of BANDS) {
+  const x = X0 + c0 * PITCH - 6, y = ROW_Y[r0] - 24, w = (c1 - c0) * PITCH + NW + 12, h = ROW_Y[r1] + NH + 10 - y;
+  el("rect", { class: "band", x, y, width: w, height: h, rx: 6, style: `--gc: var(--g-${g})` }, bandLayer);
+  el("text", { class: "band-label", x: x + 9, y: y + 15 }, bandLayer, groupLabel[g].toUpperCase());
+}
+{
+  const x = barX0 - 6, y = BAR_Y - 24, w = 6 * PITCH + NW + 12;
+  el("rect", { class: "band", x, y, width: w, height: BAR_H + 34, rx: 6, style: "--gc: var(--g-found)" }, bandLayer);
+  el("text", { class: "band-label", x: x + 9, y: y + 15 }, bandLayer, "FOUNDATIONS, SHARED ACROSS THE SIMULATION");
+}
+
+// ---- edge routing: wires leave a box, run along the gap between rows, and use the gutters between columns ----
+const gapBelow = r => (r + 1 < ROW_Y.length ? ROW_Y[r + 1] : BAR_Y - 24) - (ROW_Y[r] + NH);
+const gapAbove = r => r === 0 ? 30 : ROW_Y[r] - (ROW_Y[r - 1] + NH);
+const ports = {};
+const want = (n, side, e, otherX) => ((ports[n.id + side] ||= []).push({ e, otherX }));
+for (const e of DATA.edges) {
+  const a = byId[e.from], b = byId[e.to];
+  const acx = a.x + a.w / 2, bcx = b.x + b.w / 2;
+  if (b.row > a.row) { e.sa = "b"; e.sb = "t"; }
+  else if (b.row < a.row) { e.sa = "t"; e.sb = "b"; }
+  else if (Math.abs(b.col - a.col) === 1) { e.sa = b.col > a.col ? "r" : "l"; e.sb = b.col > a.col ? "l" : "r"; }
+  else { e.sa = "b"; e.sb = "b"; }
+  want(a, e.sa, e, bcx); want(b, e.sb, e, acx);
+}
+for (const key in ports) {
+  const list = ports[key].sort((p, q) => p.otherX - q.otherX);
+  const n = byId[key.slice(0, -1)], side = key.slice(-1);
+  list.forEach((p, i) => {
+    const f = (i + 1) / (list.length + 1);
+    const pos = side === "t" || side === "b" ? n.x + 8 + (n.w - 16) * f : n.y + 6 + (n.h - 12) * f;
+    const which = p.e.from === n.id && p.e.sa === side && p.e.pa === undefined ? "pa" : "pb";
+    p.e[which] = pos; p.e[which + "f"] = f;
+  });
+}
+const gutter = (b, fromX) => {
+  const left = b.x - 9, right = b.x + b.w + 9;
+  return fromX < b.x + b.w / 2 ? left : right;
+};
+function route(e) {
+  const a = byId[e.from], b = byId[e.to];
+  if (e.sa === "r" || e.sa === "l") {
+    const y = (e.pa + e.pb) / 2;
+    return [[e.sa === "r" ? a.x + a.w : a.x, y], [e.sb === "l" ? b.x : b.x + b.w, y]];
+  }
+  const ax = e.pa, bx = e.pb;
+  const ay = e.sa === "b" ? a.y + a.h : a.y, by = e.sb === "t" ? b.y : b.y + b.h;
+  const offA = 5 + e.paf * (Math.min(gapBelow(a.row), gapAbove(a.row), 40) - 10);
+  const offB = 5 + (1 - e.pbf) * (Math.min(e.sb === "t" ? gapAbove(b.row) : gapBelow(b.row), 40) - 10);
+  const y1 = e.sa === "b" ? ay + offA : ay - offA;
+  const y2 = e.sb === "t" ? by - offB : by + offB;
+  if (e.sa === "b" && e.sb === "b") return [[ax, ay], [ax, y1], [bx, y1], [bx, by]];
+  if (Math.abs(b.row - a.row) === 1) {
+    if (Math.abs(ax - bx) < 3) return [[ax, ay], [ax, by]];
+    return [[ax, ay], [ax, y2], [bx, y2], [bx, by]];
+  }
+  const gx = gutter(b, ax);
+  return [[ax, ay], [ax, y1], [gx, y1], [gx, y2], [bx, y2], [bx, by]];
+}
+function pathOf(pts) {
+  const R = 5; let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [px, py] = pts[i - 1], [cx, cy] = pts[i], [nx, ny] = pts[i + 1];
+    const l1 = Math.hypot(cx - px, cy - py), l2 = Math.hypot(nx - cx, ny - cy), r = Math.min(R, l1 / 2, l2 / 2);
+    if (r < 0.5) { d += ` L${cx} ${cy}`; continue; }
+    d += ` L${cx - (cx - px) / l1 * r} ${cy - (cy - py) / l1 * r} Q${cx} ${cy} ${cx + (nx - cx) / l2 * r} ${cy + (ny - cy) / l2 * r}`;
+  }
+  const last = pts[pts.length - 1];
+  return d + ` L${last[0]} ${last[1]}`;
+}
+const edgeLayer = el("g", {}, svg);
+for (const e of DATA.edges) {
+  const pts = route(e), n = pts.length, [x2, y2] = pts[n - 1], [x1, y1] = pts[n - 2];
+  const ux = Math.sign(x2 - x1), uy = Math.sign(y2 - y1);
+  pts[n - 1] = [x2 - ux * 5, y2 - uy * 5];
+  const g = el("g", { class: "edge" + (e.typeOnly ? " typed" : "") }, edgeLayer);
+  const d = pathOf(pts);
+  el("path", { class: "wire", d }, g);
+  el("polygon", { points: `${x2},${y2} ${x2 - ux * 6 - uy * 3},${y2 - uy * 6 - ux * 3} ${x2 - ux * 6 + uy * 3},${y2 - uy * 6 + ux * 3}` }, g);
+  el("path", { class: "hit", d }, g);
+  e.g = g;
+  g.addEventListener("pointerenter", ev => { if (!pinned) { focusEdge(e); showTip(edgeTip(e), ev.clientX, ev.clientY); } });
+  g.addEventListener("pointermove", ev => { if (!pinned) placeTip(ev.clientX, ev.clientY); });
+  g.addEventListener("pointerleave", () => { if (!pinned) clearFocus(); });
+}
+
+// ---- nodes ----
+const maxLines = Math.max(...DATA.nodes.map(n => n.lines));
+const nodeLayer = el("g", {}, svg);
+function drawNode(n) {
+  const cls = "node" + (n.id === "seam" ? " hub" : "") + (n.isBar ? " bar" : "");
+  const g = el("g", { class: cls, tabindex: 0, role: "button", "aria-label": `${n.label}, ${n.lines} lines. ${n.desc}`, style: `--gc: var(--g-${n.group})` }, nodeLayer);
+  el("rect", { class: "box", x: n.x, y: n.y, width: n.w, height: n.h, rx: 3 }, g);
+  if (n.isBar) {
+    el("text", { class: "name", x: n.x + 12, y: n.y + 15 }, g, n.label);
+    el("text", { class: "note", x: n.x + 12, y: n.y + 28 }, g, `${fmt(n.lines)} lines, imported by ${n.importerFiles} of ${DATA.meta.simFiles} Simulation files`);
+  } else {
+    if (n.id !== "seam") el("rect", { class: "stripe", x: n.x, y: n.y, width: 3, height: n.h }, g);
+    el("text", { class: "name", x: n.x + 11, y: n.y + 16 }, g, n.label);
+    const tw = Math.min(n.w, NW) - 52;
+    el("rect", { class: "track", x: n.x + 11, y: n.y + 26, width: tw, height: 2.5, rx: 1.25 }, g);
+    el("rect", { class: "fill", x: n.x + 11, y: n.y + 26, width: Math.max(2, tw * n.lines / maxLines), height: 2.5, rx: 1.25 }, g);
+    el("text", { class: "num", x: n.x + 11 + tw + 7, y: n.y + 30 }, g, fmt(n.lines));
+  }
+  n.g = g;
+  g.addEventListener("pointerenter", ev => { if (!pinned) { focusNode(n); showTip(nodeTip(n), ev.clientX, ev.clientY); } });
+  g.addEventListener("pointermove", ev => { if (!pinned) placeTip(ev.clientX, ev.clientY); });
+  g.addEventListener("pointerleave", () => { if (!pinned) clearFocus(); });
+  g.addEventListener("focus", () => { if (!pinned) { focusNode(n); const r = g.getBoundingClientRect(); showTip(nodeTip(n), r.right, r.bottom); } });
+  g.addEventListener("blur", () => { if (!pinned) clearFocus(); });
+  const toggle = ev => {
+    ev.stopPropagation();
+    if (pinned === n) { pinned = null; clearFocus(); return; }
+    pinned = n; focusNode(n); const r = g.getBoundingClientRect(); showTip(nodeTip(n), r.right, r.bottom);
+  };
+  g.addEventListener("click", toggle);
+  g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(ev); } });
+}
+DATA.nodes.forEach(drawNode); DATA.bars.forEach(drawNode);
+
+// ---- focus and tooltip ----
+let pinned = null;
+const tip = document.getElementById("tip");
+const everything = [...DATA.nodes, ...DATA.bars];
+function clearFocus() {
+  svg.classList.remove("focus"); tip.hidden = true;
+  for (const n of everything) n.g.classList.remove("on", "self");
+  for (const e of DATA.edges) e.g.classList.remove("in", "out");
+}
+function focusNode(n) {
+  clearFocus(); svg.classList.add("focus"); n.g.classList.add("on", "self");
+  if (n.isBar) { for (const id of n.importers) byId[id].g.classList.add("on"); return; }
+  for (const e of DATA.edges) {
+    if (e.from === n.id) { e.g.classList.add("out"); byId[e.to].g.classList.add("on"); }
+    else if (e.to === n.id) { e.g.classList.add("in"); byId[e.from].g.classList.add("on"); }
+  }
+}
+function focusEdge(e) {
+  clearFocus(); svg.classList.add("focus"); e.g.classList.add("out");
+  byId[e.from].g.classList.add("on"); byId[e.to].g.classList.add("on");
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const names = ids => ids.map(id => byId[id].label).join(", ");
+function nodeTip(n) {
+  let h = `<b>${esc(n.label)}</b> <span class="sub">${n.lines.toLocaleString()} lines</span><br>${esc(n.desc)}`;
+  h += "<ul>" + n.files.map(f => `<li><span>${esc(f.path)}</span><span>${f.lines}</span></li>`).join("") + "</ul>";
+  if (n.isBar) {
+    h += `<div class="sub" style="margin-top:6px">Imported by ${esc(names(n.importers))}.` + (n.imports.length ? ` It imports from ${esc(names(n.imports))}.` : "") + " Its arrows are left off the map to keep it readable.</div>";
+  } else {
+    const out = DATA.edges.filter(e => e.from === n.id).length, inn = DATA.edges.filter(e => e.to === n.id).length;
+    h += `<div class="sub" style="margin-top:6px">Imports ${out} ${out === 1 ? "module" : "modules"}, imported by ${inn}.</div>`;
+  }
+  return h;
+}
+function edgeTip(e) {
+  const shown = e.names.slice(0, 7), more = e.names.length - shown.length;
+  const files = new Set(e.pairs.map(p => p[0])).size;
+  return `<b>${esc(byId[e.from].label)} → ${esc(byId[e.to].label)}</b><br>${esc(shown.join(", "))}${more > 0 ? ` and ${more} more` : ""}` +
+    `<div class="sub" style="margin-top:4px">${files} ${files === 1 ? "file" : "files"}${e.typeOnly ? ", types only" : ""}</div>`;
+}
+function showTip(html, x, y) { tip.innerHTML = html; tip.hidden = false; placeTip(x, y); }
+function placeTip(x, y) {
+  const r = tip.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  let left = x + 14, top = y + 14;
+  if (left + r.width > vw - 8) left = Math.max(8, x - r.width - 14);
+  if (top + r.height > vh - 8) top = Math.max(8, y - r.height - 14);
+  tip.style.left = left + "px"; tip.style.top = top + "px";
+}
+document.addEventListener("click", () => { if (pinned) { pinned = null; clearFocus(); } });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") { pinned = null; clearFocus(); } });
+window.addEventListener("scroll", () => { if (!pinned) tip.hidden = true; }, true);
+
+// ---- text below the map ----
+const m = DATA.meta;
+document.getElementById("lede").textContent =
+  `${fmt(m.lines)} lines of game code in ${m.files} files, plus ${fmt(m.testLines)} lines of tests in ${m.testFiles} files. ` +
+  `Each arrow points from a module to one it imports. Everything outside the Simulation reaches it through one seam, and the Simulation imports nothing from outside itself.`;
+const groupsEl = document.getElementById("groups");
+const totals = DATA.groups.map(g => {
+  const members = everything.filter(n => n.group === g.id);
+  return { ...g, count: members.length, lines: members.reduce((s, n) => s + n.lines, 0) };
+});
+const maxGroup = Math.max(...totals.map(t => t.lines));
+for (const t of totals) {
+  groupsEl.insertAdjacentHTML("beforeend",
+    `<div class="g" style="--gc: var(--g-${t.id})"><i></i>${esc(t.label)} <small>${t.count}</small></div>` +
+    `<div style="--gc: var(--g-${t.id})"><div class="meter" style="width:${(100 * t.lines / maxGroup).toFixed(1)}%"></div></div>` +
+    `<div class="n">${fmt(t.lines)}</div>`);
+}
+document.getElementById("tick").innerHTML = DATA.tick.map(t =>
+  `<li><div>${esc(t.what)}<span class="where">${esc(t.where)}</span>${t.what === t.fn ? "" : `<span class="how">${esc(t.fn)}</span>`}</div></li>`).join("");
+document.getElementById("foot").textContent =
+  `Drawn from the code at commit ${m.commit} (${new Date(m.date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}) by scripts/architecture-map/build.py each time the site is published. Line counts include comments and blank lines and leave out tests and test helpers.`;
+</script>
+</body>
+</html>

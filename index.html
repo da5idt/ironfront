@@ -7,10 +7,19 @@
     <style>
       html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
       canvas { display: block; }
+      /* The way to the docs. Bottom right of the Map view, clear of the side panel on the left and the alert banner at the top. */
+      #docs-link {
+        position: fixed; right: 10px; bottom: 8px; padding: 3px 9px; border-radius: 4px;
+        font: 12px system-ui, sans-serif; color: #d8dde6; background: rgba(17, 17, 17, 0.6);
+        text-decoration: none; opacity: 0.6;
+      }
+      #docs-link:hover, #docs-link:focus-visible { opacity: 1; text-decoration: underline; }
     </style>
   </head>
   <body>
     <canvas id="game"></canvas>
+    <!-- Opens in a new tab so a Match in progress is not lost. -->
+    <a id="docs-link" href="docs/index.html" target="_blank" rel="noopener">How to play and docs</a>
     <script type="module" src="/src/client/main.ts"></script>
   </body>
 </html>

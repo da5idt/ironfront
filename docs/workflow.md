@@ -57,14 +57,14 @@ flowchart TD
 The path and content rules behind this table live in `.github/aihero.yaml`, and `tests/test_door_gate.py` checks them in CI.
 
 ## CI
-The `checks` job runs actionlint, compiles the door scripts, runs `tools/check_house_rules.py` (ADR 0002: no clock, DOM or real randomness in `src/sim`, `src/opponent` or `src/game`) and the tests for the scripts in `tools/`. Then it runs the game's own checks on Node 22: `npm run typecheck`, `npm test` and `npm run build`. There is no linter yet (ADR 0001 keeps dependencies few).
+The `checks` job runs actionlint, compiles the door scripts, runs `tools/check_house_rules.py` (ADR 0002: no clock, DOM or real randomness in `src/sim`, `src/opponent` or `src/game`) and the tests for the scripts in `tools/`. Those tests also cover the docs site (`tests/test_docs.py`): the numbers on its how-to-play page match `src/sim/tuning.ts`, its links lead somewhere, and the code map draws. Then it runs the game's own checks on Node 22: `npm run typecheck`, `npm test` and `npm run build`. There is no linter yet (ADR 0001 keeps dependencies few).
 
 ## Auto-merge gates
 A two-way PR merges only when all of these hold: the `two-way-door` label, `**Door:** two-way` in the body, a `door-review: two-way` comment from da5idt newer than the last commit, all checks green, inside the merge window (any hour, America/Chicago), and no freeze. There is no freeze command; setting the repo variable `MERGE_FREEZE` to `true` pauses all auto-merges. Auto-merge is live: da5idt ended shadow mode on 2026-11-13 by setting the repo variable `AUTO_MERGE_ENABLED` to `true`. Setting it to anything else brings shadow mode back, where a PR that would merge gets the `would-auto-merge` label and da5idt merges it.
 
 ## Scheduled jobs
 - **auto-merge** (GitHub Actions): every 30 minutes, and on each new PR comment.
-- **pages** (GitHub Actions): on each push to `main`, builds the game and publishes it to GitHub Pages at https://da5idt.github.io/ironfront/. It is not a gate: a failed deploy leaves the last published build in place.
+- **pages** (GitHub Actions): on each push to `main`, draws the code map (`scripts/architecture-map/build.py`), builds the game and publishes it with the docs site (`public/docs/`, served at `/docs/`) to GitHub Pages at https://da5idt.github.io/ironfront/. It is not a gate: a failed deploy leaves the last published build in place.
 - **Daily pickup** (Claude scheduled task): once a day at midnight Central (hourly at :20 until 2026-11-16), starts the next approved spec (one at a time) from the build step, in a new thread.
 - **PR watch** (Claude scheduled task): every 2 hours at :50 Central, fixes failing CI and review comments on agent PRs.
 - **Retro check** (Claude scheduled task): every 4 hours at :50 Central (1:50, 5:50, 9:50 and so on, the hours the PR watch skips), runs the retro for the oldest closed spec without the `retro` label. A run with nothing to do resolves its thread.
@@ -84,4 +84,5 @@ The PR watch, retro check and digest sit at :50 so they never share a 15-minute 
 | Door rule tests | `tests/test_door_gate.py` |
 | House rules a script checks | `tools/check_house_rules.py`, `tests/test_house_rules.py` |
 | Retros, one per spec | `docs/retros/` |
+| Docs site (published with the game) | `public/docs/`, code map drawn by `scripts/architecture-map/build.py` |
 | Matt's skills (vendored) | `.claude/skills/`, source in `VENDORED_FROM.txt` |
