@@ -104,6 +104,19 @@ describe("Computer Opponent keeping itself in power", () => {
     const commands = play(match, createOpponent(0, 1), 1);
     expect(commands.filter((c) => c.type === "startBuilding" || c.type === "train")).toEqual([]);
   });
+
+  it("holds nothing back once its HQ is lost: short for good, it trains with what it has", () => {
+    // The Barracks alone draws more than nothing supplies, and no HQ is left to build the Power Plant.
+    const match = base(["barracks"]);
+    const hq = getPlayerView(match, 0).buildings.find((b) => b.owner === 0 && b.kind === "hq")!;
+    removeTestBuilding(match, hq.id);
+    expect(power(match).short).toBe(true);
+    for (let i = 0; i < 3; i++) addTestUnit(match, 0, "harvester", { x: 2 + i, y: 30 });
+    setTestCredits(match, 0, BUILDING_STATS.powerPlant.cost - 1);
+    const commands = play(match, createOpponent(0, 1), 1);
+    expect(commands.filter((c) => c.type === "startBuilding")).toEqual([]);
+    expect(commands.some((c) => c.type === "train")).toBe(true);
+  });
 });
 
 describe("Computer Opponent's power over a whole Match on Riverford", () => {

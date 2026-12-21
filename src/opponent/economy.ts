@@ -42,6 +42,8 @@ export const BUILD_ORDER: readonly (readonly [BuildingKind, number])[] = [
 /** Cells from the HQ towards the Map's middle where new Units gather and Turrets go. */
 const RALLY_DISTANCE = 7;
 
+const hasHq = (view: PlayerView): boolean => ownBuildings(view).some((b) => b.kind === "hq");
+
 function count(buildings: readonly BuildingView[], kind: BuildingKind): number {
   return buildings.filter((b) => b.kind === kind).length;
 }
@@ -102,10 +104,11 @@ function nextBuilding(view: PlayerView, waves: WaveNeeds): BuildingKind | null {
 
 /**
  * Credits to hold back while the HQ saves for its next Building, so training
- * never starves the base. Once the HQ is busy (already paid) training gets the lot.
+ * never starves the base. Once the HQ is busy (already paid) training gets the lot,
+ * and so it does with the HQ lost: nothing is left to build what the Credits were kept for.
  */
 function buildReserve(view: PlayerView, waves: WaveNeeds): number {
-  if (view.production) return 0;
+  if (view.production || !hasHq(view)) return 0;
   const next = nextBuilding(view, waves);
   return next ? BUILDING_STATS[next].cost : 0;
 }
@@ -157,7 +160,7 @@ export function buildCommands(view: PlayerView, placeFailures: { count: number }
     placeFailures.count = 0;
     return [{ type: "cancelBuilding" }];
   }
-  if (production || !ownBuildings(view).some((b) => b.kind === "hq")) return [];
+  if (production || !hasHq(view)) return [];
   const kind = nextBuilding(view, waves);
   if (!kind) return [];
   // Short of Harvesters, the HQ leaves enough for one: Ore pays for everything else.
