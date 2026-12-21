@@ -69,3 +69,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-sp
 .rounds .body { grid-column: 2; grid-row: 1; }
 .note { border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; color: var(--muted); }
 footer.site { color: var(--muted); font-size: 14px; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); }
+figure.shot { margin: 20px 0; }
+figure.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; image-rendering: auto; }
+figure.shot figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; }
+main.doc.broad { max-width: 1240px; }
+main.doc.broad td { white-space: nowrap; }
+main.doc.broad td:last-child { white-space: normal; min-width: 220px; }

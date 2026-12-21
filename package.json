@@ -14,7 +14,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "docs:generate": "python3 scripts/architecture-map/build.py && node scripts/docs/reference.mjs && node scripts/docs/changelog.mjs"
   },
   "devDependencies": {
     "typescript": "7.0.2",

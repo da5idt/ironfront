@@ -1,4 +1,4 @@
-import type { MapDef } from "../../sim/mapdef";
+import type { MapDef } from "../../sim";
 
 // The first hand-made Map: two bases in opposite corners, a river with three
 // fords between them, rock ridges, rough ground and five pairs of Ore Fields.

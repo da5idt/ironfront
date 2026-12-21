@@ -9,8 +9,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "public/docs"
 MAP_SCRIPT = ROOT / "scripts/architecture-map/build.py"
-# Written by the script before each deploy, so it is not in the repo for a link check to find.
-GENERATED = {"code-map.html"}
+# Written by `npm run docs:generate` before each deploy, so they are not in the repo for a link check to find.
+GENERATED = {"code-map.html", "reference.html", "changelog.html"}
 
 
 class Docs(unittest.TestCase):
@@ -35,6 +35,18 @@ class Docs(unittest.TestCase):
                 if re.match(r"https?:", href) or href == "../":
                     continue
                 self.assertTrue(href in GENERATED or (DOCS / href).is_file(), f"{page.name} links to {href}, which is not there")
+
+    def test_every_page_has_the_same_top_bar(self):
+        shell = (ROOT / "scripts/docs/page.mjs").read_text()
+        listed = re.findall(r'\["([\w-]+\.html)", "([^"]+)"\]', shell)
+        self.assertGreater(len(listed), 4, "page.mjs has lost its PAGES list")
+        for page in sorted(DOCS.glob("*.html")) + [MAP_SCRIPT.parent / "template.html"]:
+            if page.name in GENERATED:
+                continue
+            bar = re.findall(r'<a class="page" href="([^"]+)"[^>]*>([^<]+)</a>', page.read_text())
+            self.assertEqual(bar, listed, f"the top bar of {page.name} differs from PAGES in scripts/docs/page.mjs")
+        for name in GENERATED | {p.name for p in DOCS.glob("*.html")}:
+            self.assertIn(name, [href for href, _ in listed], f"{name} is not in the top bar")
 
     def test_the_code_map_draws_this_repo_with_every_file_placed(self):
         out = pathlib.Path(tempfile.mkdtemp()) / "code-map.html"

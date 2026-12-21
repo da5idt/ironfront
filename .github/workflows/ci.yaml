@@ -36,4 +36,6 @@ jobs:
         run: npm test
       - name: build
         run: npm run build
+      - name: generated docs pages still build (the pages job runs this before each deploy)
+        run: npm run docs:generate
       # Print anything an agent must read to $GITHUB_STEP_SUMMARY and as ::error annotations.

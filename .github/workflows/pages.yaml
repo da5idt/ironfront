@@ -15,13 +15,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # the changelog page is read from the whole history
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Draws public/docs/code-map.html from the code being published; Vite copies public/ into dist/.
-      - run: python3 scripts/architecture-map/build.py
+      # Writes the docs pages that are read from the code and from git history (code map, Units and Buildings, changelog)
+      # into public/docs/; Vite copies public/ into dist/.
+      - run: npm run docs:generate
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5
         with:

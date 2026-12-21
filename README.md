@@ -12,7 +12,7 @@ Every merge to `main` is published there by the `pages` workflow. Nothing leaves
 
 ## Docs
 
-https://da5idt.github.io/ironfront/docs/ explains the game, how to play it, the roadmap and how it was built, and has an interactive map of the code. The pages are plain HTML in `public/docs/`. The code map is drawn from `src/` by `scripts/architecture-map/build.py` before each deploy and is not committed; run that script once to see it under `npm run dev` at `/docs/code-map.html`.
+https://da5idt.github.io/ironfront/docs/ explains the game, how to play it, the roadmap and how it was built, and has an interactive map of the code. The pages are plain HTML in `public/docs/`. Three of them are written before each deploy and are not committed: the code map (drawn from `src/`), Units and Buildings (read from the tuning numbers) and the changelog (read from git history). Run `npm run docs:generate` once to see them under `npm run dev` at `/docs/index.html`.
 
 ## Status
 

@@ -3,5 +3,7 @@ __pycache__/
 node_modules
 dist/
 .claude/worktrees/
-# Drawn by scripts/architecture-map/build.py before each Pages deploy; never committed.
+# Written by `npm run docs:generate` before each Pages deploy; never committed.
 public/docs/code-map.html
+public/docs/reference.html
+public/docs/changelog.html

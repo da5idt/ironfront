@@ -29,11 +29,9 @@ flowchart TD
     R -->|Yes| U[Auto-merge]
     Q --> V([Merged])
     U --> V
-    V --> W[Daily digest issue on days with auto-merges]
     V --> X{Last PR of a spec's build?}
     X -->|No| J
     X -->|Yes| Y["Build thread closes the spec and starts /retro, unasked"]
-    Z["Retro check: closed spec without the retro label"] --> Y
     Y --> AA["Retro saved in docs/retros/, fixes in one one-way PR"]
     AA --> L
 ```
@@ -48,7 +46,7 @@ flowchart TD
 7. **Checks.** CI and `door-gate` run. `door-gate` labels the PR, and the strictest of the PR body, the final review and `tools/door_gate.py` wins.
 8. **Final review.** A fresh agent that never saw the build runs `/code-review` and comments `door-review: two-way` or `door-review: one-way`. Before it comments, it files every finding it leaves for later (a note, a follow-up, a call for da5idt) as an issue labelled `needs-triage` that links the PR, and its comment links those issues. A finding that lives only in a PR comment is lost.
 9. **Merge.** da5idt merges one-way doors. Two-way doors auto-merge when every gate passes. Agents never merge.
-10. **Retro.** A retro starts by itself, with no offer and no question to da5idt. When a spec's last PR merges, the build thread closes the tickets and the spec, adds the `retro` label to the spec, and runs `/retro` on the spec's threads and PRs. The retro check (a scheduled job) is the safety net: a closed spec without the `retro` label gets its retro there. The retro is saved as `docs/retros/spec-<n>-<slug>.md` with every finding and its status. Fixes the retro is sure of go in the same PR; fixes that are da5idt's call (repo settings, door rules, new dependencies) are listed as candidates. da5idt picks by merging the PR or commenting on it. A retro PR is always one-way.
+10. **Retro.** A retro starts by itself, with no offer and no question to da5idt. When a spec's last PR merges, the build thread closes the tickets and the spec, adds the `retro` label to the spec, and runs `/retro` on the spec's threads and PRs. A closed spec without the `retro` label is owed a retro, and whoever notices starts it. The retro is saved as `docs/retros/spec-<n>-<slug>.md` with every finding and its status. Fixes the retro is sure of go in the same PR; fixes that are da5idt's call (repo settings, door rules, new dependencies) are listed as candidates. da5idt picks by merging the PR or commenting on it. A retro PR is always one-way.
 
 ## Door table
 - **Two-way (auto-merge):** new gameplay features, units, buildings and AI behavior; balance and parameter tweaks; bug fixes, tests and refactors inside the game code; docs other than the rules files.
@@ -57,20 +55,16 @@ flowchart TD
 The path and content rules behind this table live in `.github/aihero.yaml`, and `tests/test_door_gate.py` checks them in CI.
 
 ## CI
-The `checks` job runs actionlint, compiles the door scripts, runs `tools/check_house_rules.py` (ADR 0002: no clock, DOM or real randomness in `src/sim`, `src/opponent` or `src/game`) and the tests for the scripts in `tools/`. Those tests also cover the docs site (`tests/test_docs.py`): the numbers on its how-to-play page match `src/sim/tuning.ts`, its links lead somewhere, and the code map draws. Then it runs the game's own checks on Node 22: `npm run typecheck`, `npm test` and `npm run build`. There is no linter yet (ADR 0001 keeps dependencies few).
+The `checks` job runs actionlint, compiles the door scripts, runs `tools/check_house_rules.py` (ADR 0002: no clock, DOM or real randomness in `src/sim`, `src/opponent` or `src/game`) and the tests for the scripts in `tools/`. Those tests also cover the docs site (`tests/test_docs.py`): the numbers on its how-to-play page match `src/sim/tuning.ts`, its links lead somewhere, every page has the same top bar, and the code map draws. After the build, `npm run docs:generate` is run once to prove the generated pages still build. Then it runs the game's own checks on Node 22: `npm run typecheck`, `npm test` and `npm run build`. There is no linter yet (ADR 0001 keeps dependencies few).
 
 ## Auto-merge gates
 A two-way PR merges only when all of these hold: the `two-way-door` label, `**Door:** two-way` in the body, a `door-review: two-way` comment from da5idt newer than the last commit, all checks green, inside the merge window (any hour, America/Chicago), and no freeze. There is no freeze command; setting the repo variable `MERGE_FREEZE` to `true` pauses all auto-merges. Auto-merge is live: da5idt ended shadow mode on 2026-11-13 by setting the repo variable `AUTO_MERGE_ENABLED` to `true`. Setting it to anything else brings shadow mode back, where a PR that would merge gets the `would-auto-merge` label and da5idt merges it.
 
 ## Scheduled jobs
 - **auto-merge** (GitHub Actions): every 30 minutes, and on each new PR comment.
-- **pages** (GitHub Actions): on each push to `main`, draws the code map (`scripts/architecture-map/build.py`), builds the game and publishes it with the docs site (`public/docs/`, served at `/docs/`) to GitHub Pages at https://da5idt.github.io/ironfront/. It is not a gate: a failed deploy leaves the last published build in place.
-- **Daily pickup** (Claude scheduled task): once a day at midnight Central (hourly at :20 until 2026-11-16), starts the next approved spec (one at a time) from the build step, in a new thread.
-- **PR watch** (Claude scheduled task): every 2 hours at :50 Central, fixes failing CI and review comments on agent PRs.
-- **Retro check** (Claude scheduled task): every 4 hours at :50 Central (1:50, 5:50, 9:50 and so on, the hours the PR watch skips), runs the retro for the oldest closed spec without the `retro` label. A run with nothing to do resolves its thread.
-- **Daily digest** (Claude scheduled task): 7:50 PM Central, opens a `digest` issue only on days with auto-merges.
+- **pages** (GitHub Actions): on each push to `main`, generates the docs pages that are read from the code and from git history (`npm run docs:generate`: the code map, Units and Buildings, the changelog), builds the game and publishes it with the docs site (`public/docs/`, served at `/docs/`) to GitHub Pages at https://da5idt.github.io/ironfront/. It is not a gate: a failed deploy leaves the last published build in place.
 
-The PR watch, retro check and digest sit at :50 so they never share a 15-minute slot with the auto-merge runs at :00 and :30. The daily pickup runs at :00; it only starts a build, which takes far longer than one auto-merge run, so the shared slot costs nothing.
+No Claude scheduled task runs for this project. There was one, the "Ironfront nightly run" (midnight Central: PR watch, then the retro check, then picking up the next approved spec), and da5idt switched it off on 2026-11-19. Until it is switched back on, those three jobs happen when da5idt asks for them in the project: an approved spec is built when he asks, an open PR is watched by the thread that opened it, and a retro is started by the build thread as step 10 says. There is no daily digest.
 
 ## Where things live
 | What | Where |
@@ -84,5 +78,5 @@ The PR watch, retro check and digest sit at :50 so they never share a 15-minute 
 | Door rule tests | `tests/test_door_gate.py` |
 | House rules a script checks | `tools/check_house_rules.py`, `tests/test_house_rules.py` |
 | Retros, one per spec | `docs/retros/` |
-| Docs site (published with the game) | `public/docs/`, code map drawn by `scripts/architecture-map/build.py` |
+| Docs site (published with the game) | `public/docs/`; its generated pages come from `npm run docs:generate` (`scripts/architecture-map/`, `scripts/docs/`) |
 | Matt's skills (vendored) | `.claude/skills/`, source in `VENDORED_FROM.txt` |
