@@ -188,7 +188,7 @@ function* visibleEnemyUnits(m: MatchState, player: PlayerId): Iterable<UnitState
 
 /**
  * The enemy Buildings a Unit may fire at without being told to. A kind that
- * draws no fire (a Wall) is left out, so no army stops to shoot at a fence;
+ * draws no fire (a Wall) is left out, so no army stops to shoot at one;
  * an attack Command names its target and does not come through here.
  */
 function* visibleEnemyBuildings(m: MatchState, player: PlayerId): Iterable<BuildingState> {
