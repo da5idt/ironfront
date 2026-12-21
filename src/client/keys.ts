@@ -23,7 +23,9 @@ export type KeyAction =
   | { readonly type: "togglePause" }
   /** Escape: backs out of whatever is in progress; see backAction. */
   | { readonly type: "back" }
-  | { readonly type: "muteAll" };
+  | { readonly type: "muteAll" }
+  /** Shows or hides the help screen, which lists these keys; see help.ts. */
+  | { readonly type: "toggleHelp" };
 
 /**
  * The Control Group keys: the top row's numbers. Not the number pad's: with
@@ -60,7 +62,11 @@ const KEYS: Readonly<Record<string, KeyAction>> = {
   KeyP: { type: "togglePause" },
   Escape: { type: "back" },
   KeyM: { type: "muteAll" },
+  KeyH: { type: "toggleHelp" },
 };
+
+/** Every key with a job. The help screen's test reads it, so a key added above without its line of help fails there. */
+export const ALL_KEY_CODES: readonly string[] = Object.keys(KEYS);
 
 /** The parts of a KeyboardEvent the table reads. */
 export interface KeyPress {
@@ -94,13 +100,34 @@ export function menuKeyLabel(index: number): string | null {
   return MENU_KEY_LABELS[index] ?? null;
 }
 
+/** The help key's letter as text on screen names it, read off the table so the two cannot disagree. */
+export const HELP_KEY_LABEL: string = (
+  Object.keys(KEYS).find((code) => KEYS[code]?.type === "toggleHelp") ?? ""
+).replace(/^Key/, "");
+
 /**
  * True for the keys that still work under a Victory, defeat or Paused screen:
- * pausing itself, sound, and looking round the Map. Everything that selects
- * or gives a Command does nothing there, like a click.
+ * pausing itself, sound, the help screen, and looking round the Map.
+ * Everything that selects or gives a Command does nothing there, like a click.
  */
 export function worksUnderScreen(action: KeyAction): boolean {
-  return action.type === "togglePause" || action.type === "back" || action.type === "muteAll" || action.type === "scroll";
+  return (
+    action.type === "togglePause" ||
+    action.type === "back" ||
+    action.type === "muteAll" ||
+    action.type === "toggleHelp" ||
+    action.type === "scroll"
+  );
+}
+
+/**
+ * True for the keys that still work with the help screen open: the two that
+ * close it, and sound. The rest wait until it is closed, so nothing happens
+ * behind a screen that hides the Map; that goes for pause too, as the Match
+ * already stands still there.
+ */
+export function worksUnderHelp(action: KeyAction): boolean {
+  return action.type === "toggleHelp" || action.type === "back" || action.type === "muteAll";
 }
 
 /** Which way the held keys scroll the Map, each axis -1, 0 or 1. */
@@ -117,11 +144,17 @@ export function heldScroll(held: ReadonlySet<string>): { dx: number; dy: number 
   return { dx: Math.sign(dx), dy: Math.sign(dy) };
 }
 
-/** Escape first backs out of placing a Building or an armed Attack-move, so it only pauses when there is nothing to back out of. */
+/**
+ * Escape first closes the help screen, as the topmost thing; then it backs out
+ * of placing a Building or an armed Attack-move, so it only pauses when there
+ * is nothing to back out of.
+ */
 export function backAction(
+  helpOpen: boolean,
   placing: boolean,
   attackMoveArmed: boolean,
-): "cancelPlacement" | "cancelAttackMove" | "togglePause" {
+): "closeHelp" | "cancelPlacement" | "cancelAttackMove" | "togglePause" {
+  if (helpOpen) return "closeHelp";
   if (placing) return "cancelPlacement";
   return attackMoveArmed ? "cancelAttackMove" : "togglePause";
 }

@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { HQ_BUILDS } from "../sim";
-import { backAction, heldScroll, keyAction, type KeyPress, menuKeyLabel, worksUnderScreen } from "./keys";
+import {
+  ALL_KEY_CODES,
+  backAction,
+  heldScroll,
+  HELP_KEY_LABEL,
+  keyAction,
+  type KeyPress,
+  menuKeyLabel,
+  worksUnderHelp,
+  worksUnderScreen,
+} from "./keys";
 
 /** A key press as the browser reports it: the fields of a DOM KeyboardEvent that keys.ts reads (code and the modifier flags). */
 function press(code: string, held: Partial<KeyPress> = {}): KeyPress {
@@ -111,9 +121,40 @@ describe("pause, mute and Escape", () => {
   });
 
   it("Escape leaves placement mode when placing, cancels an armed Attack-move, and toggles pause otherwise", () => {
-    expect(backAction(true, false)).toBe("cancelPlacement");
-    expect(backAction(false, true)).toBe("cancelAttackMove");
-    expect(backAction(false, false)).toBe("togglePause");
+    expect(backAction(false, true, false)).toBe("cancelPlacement");
+    expect(backAction(false, false, true)).toBe("cancelAttackMove");
+    expect(backAction(false, false, false)).toBe("togglePause");
+  });
+
+  it("Escape closes the help screen before anything else", () => {
+    expect(backAction(true, true, true)).toBe("closeHelp");
+    expect(backAction(true, false, false)).toBe("closeHelp");
+  });
+});
+
+describe("the help key", () => {
+  const actionOf = (code: string) => keyAction(press(code))!;
+
+  it("H shows or hides the help screen, and is named H on screen", () => {
+    expect(keyAction(press("KeyH"))).toEqual({ type: "toggleHelp" });
+    expect(HELP_KEY_LABEL).toBe("H");
+  });
+
+  it("is left to the browser with Ctrl, Cmd or Alt, where Ctrl+H opens the history", () => {
+    for (const held of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      expect(keyAction(press("KeyH", held))).toBeNull();
+    }
+  });
+
+  it("works under a Victory, defeat or Paused screen", () => {
+    expect(worksUnderScreen(actionOf("KeyH"))).toBe(true);
+  });
+
+  it("with the help screen open, only closing it and mute work", () => {
+    for (const code of ["KeyH", "Escape", "KeyM"]) expect(worksUnderHelp(actionOf(code))).toBe(true);
+    const others = ALL_KEY_CODES.filter((code) => !["KeyH", "Escape", "KeyM"].includes(code));
+    expect(others.length).toBeGreaterThan(0);
+    for (const code of others) expect(worksUnderHelp(actionOf(code))).toBe(false);
   });
 });
 

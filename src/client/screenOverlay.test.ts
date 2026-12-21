@@ -10,7 +10,12 @@ describe("the screen overlay", () => {
   });
 
   it("shows Paused, with no button, while paused", () => {
-    expect(screenOverlay({ state: "running" }, true, 0, SCREEN)).toEqual({ title: "Paused", tone: "neutral", button: null });
+    expect(screenOverlay({ state: "running" }, true, 0, SCREEN)).toMatchObject({ title: "Paused", tone: "neutral", button: null });
+  });
+
+  it("names the help key under Paused, and not over the end of the Match, where the Restart button sits", () => {
+    expect(screenOverlay({ state: "running" }, true, 0, SCREEN)?.note).toBe("Press H for help");
+    expect(screenOverlay({ state: "victory", winner: 0 }, false, 0, SCREEN)?.note).toBeNull();
   });
 
   it("shows Victory to the winner and Defeat to the loser, each with a Restart button", () => {

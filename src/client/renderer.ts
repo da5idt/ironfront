@@ -8,6 +8,8 @@ import { UnitPainter } from "./art/unitPainter";
 import { drawBuildPanel } from "./buildPanelPainter";
 import { type Camera, mapToScreen, type Size } from "./camera";
 import type { Layout, Rect } from "./layout";
+import type { HelpScreen } from "./help";
+import { drawHelpScreen } from "./helpPainter";
 import { MinimapPainter } from "./minimapPainter";
 import type { ScreenOverlay } from "./screenOverlay";
 import { drawScreenOverlay } from "./screenOverlayPainter";
@@ -50,6 +52,8 @@ export interface Overlay {
   readonly placing: BuildingKind | null;
   /** The Victory, defeat or Paused screen over everything, if one shows. */
   readonly screen: ScreenOverlay | null;
+  /** The help screen, when it is open: drawn instead of `screen`, so no title shows through its panel. */
+  readonly help: HelpScreen | null;
   /** The sound settings, shown in the strip at the bottom of the panel. */
   readonly sound: MixerSettings;
   /** An alert's text to show at the top of the Map view, when it was not spoken; null for none. */
@@ -134,7 +138,8 @@ export class Renderer {
     else drawBuildPanel(ctx, view, layout.buttons, overlay.placing, (kind) => this.buildings.icon(kind, view.playerId));
     drawSoundStrip(ctx, overlay.sound, layout.soundStrip);
     if (overlay.alert) drawAlertBanner(ctx, overlay.alert, mapView);
-    if (overlay.screen) drawScreenOverlay(ctx, overlay.screen, screen);
+    if (overlay.help) drawHelpScreen(ctx, overlay.help, screen);
+    else if (overlay.screen) drawScreenOverlay(ctx, overlay.screen, screen);
   }
 
   /** Selection brackets and health bars, in art pixels, over everything on the Map. */
