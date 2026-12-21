@@ -54,6 +54,8 @@ const KEYS: Readonly<Record<string, KeyAction>> = {
   KeyV: { type: "menuButton", index: 3 },
   KeyB: { type: "menuButton", index: 4 },
   KeyN: { type: "menuButton", index: 5 },
+  // The next key along the row after N is M, which mutes, so the seventh button has the one after that.
+  Comma: { type: "menuButton", index: 6 },
   // "+" is Shift with this key on most layouts; the plain key zooms as well, so no Shift is needed.
   Equal: { type: "zoom", steps: 1 },
   NumpadAdd: { type: "zoom", steps: 1 },
@@ -95,13 +97,16 @@ export function keyAction(press: KeyPress): KeyAction | null {
   return action?.type === "controlGroup" ? { ...action, save: press.shiftKey } : action;
 }
 
-/** Each menu button's letter by its place from the top, read off the table once. */
+/** What a key's badge shows for the keys that are not letters; a letter key shows its letter. */
+const KEY_MARKS: Readonly<Record<string, string>> = { Comma: "," };
+
+/** Each menu button's letter or mark by its place from the top, read off the table once. */
 const MENU_KEY_LABELS: readonly string[] = Object.entries(KEYS).reduce<string[]>((labels, [code, action]) => {
-  if (action.type === "menuButton") labels[action.index] = code.replace(/^Key/, "");
+  if (action.type === "menuButton") labels[action.index] = KEY_MARKS[code] ?? code.replace(/^Key/, "");
   return labels;
 }, []);
 
-/** The letter a side panel button shows for its key, or null for a button no key reaches. */
+/** The letter or mark a side panel button shows for its key, or null for a button no key reaches. */
 export function menuKeyLabel(index: number): string | null {
   return MENU_KEY_LABELS[index] ?? null;
 }

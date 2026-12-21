@@ -438,9 +438,14 @@ describe("Computer Opponent's waves with a Troop Carrier on Riverford when nothi
     // Player 0 gives no Commands. Its Turrets stop each wave at its base (its HQ is at (4, 4)), so several are sent,
     // and they reach no farther than the gathering points, which are well short of it.
     for (const at of [{ x: 9, y: 9 }, { x: 12, y: 6 }, { x: 6, y: 12 }, { x: 12, y: 11 }]) addTestBuilding(match, 0, "turret", at);
+    // And a Power Plant in its corner: four Turrets draw more than its HQ supplies, and short of power they fire half as often.
+    addTestBuilding(match, 0, "powerPlant", { x: 0, y: 0 });
+    expect(getPlayerView(match, 0).power.short).toBe(false);
     const opponent = createOpponent(1, 7);
     const waves: CarrierWave[] = [];
-    for (let t = 0; t < 8 * 60 * SECONDS && getMatchStatus(match).state === "running"; t++) {
+    // Ten minutes: the Troop Carrier comes after the Hospital, and the Power Plants the base needs come out of the
+    // same Credits, so the wave at six minutes still leaves on foot and the one at seven and a half takes it.
+    for (let t = 0; t < 10 * 60 * SECONDS && getMatchStatus(match).state === "running"; t++) {
       if (t % THINK_EVERY_TICKS === 0) {
         const view = getPlayerView(match, 1);
         const own = view.units.filter((u) => u.owner === 1);
@@ -470,8 +475,9 @@ describe("Computer Opponent's waves with a Troop Carrier on Riverford when nothi
       }
       advanceTick(match);
     }
-    // The first wave goes on foot: there is no Troop Carrier before it has set off. Each one after has as many Riflemen as there is room for Board the Troop Carrier.
-    expect(waves.length).toBeGreaterThanOrEqual(2);
+    // The first waves go on foot: there is no Troop Carrier before the first has set off, and it is trained after
+    // the second. Each one after has as many Riflemen as there is room for Board the Troop Carrier.
+    expect(waves.length).toBeGreaterThanOrEqual(1);
     for (const wave of waves) {
       expect(wave.unloaded?.inside).toBe(TROOP_CARRIER.capacity);
       expect(wave.unloaded!.apart).toBeLessThanOrEqual(6);

@@ -9,6 +9,7 @@ import {
 } from "./fog";
 import { cellIndex, type MatchState, type PassengerEvent, type Sale, type UnitState } from "./state";
 import { type PowerView, powerView } from "./power";
+import { type LockedView, lockedView } from "./prerequisites";
 import { type TrainingView, trainingView } from "./training";
 import { BUILDING_STATS, UNIT_STATS } from "./tuning";
 import type { BuildingKind, EntityId, PlayerId, Terrain, UnitKind } from "./types";
@@ -140,6 +141,12 @@ export interface PlayerView {
    * in a view says what the other Player supplies or draws.
    */
   readonly power: PowerView;
+  /**
+   * The Building and Unit kinds this Player cannot start or train now for want
+   * of a prerequisite, each with the own Buildings it still needs. It follows
+   * from the Player's own Buildings standing now and from nothing else.
+   */
+  readonly locked: LockedView;
 }
 
 /** One shot, from shooter to target, in Cell units. */
@@ -279,5 +286,6 @@ export function buildPlayerView(m: MatchState, playerId: PlayerId): PlayerView {
     sales: visibleSales(m, playerId, fog),
     production: productionView(m, playerId),
     power: powerView(m, playerId),
+    locked: lockedView(m, playerId),
   };
 }

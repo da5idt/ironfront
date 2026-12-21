@@ -10,7 +10,8 @@ import { createPixelBuffer, type PixelBuffer, pixelAt, setPixel } from "./pixelB
 // the light stays put while the vehicle turns under it. Infantry stand
 // upright in every facing: the Rifleman shows the way he faces with his rifle
 // and face, the Medic with its face and the satchel it carries in front, the
-// Mechanic with its face and the tool in its hand.
+// Mechanic with its face and the tool in its hand, the Rocket Gunner with
+// its face and the launcher on its shoulder.
 // Painted once at startup by the sprite sheet; nothing here runs per frame.
 
 /** Side of every Unit's square sprite; its middle sits on the Unit's position. */
@@ -38,6 +39,7 @@ export const UNIT_FRAMES: Readonly<Record<UnitKind, number>> = {
   harvester: HARVESTER_LOADS * WHEEL_FRAMES,
   troopCarrier: WHEEL_FRAMES,
   tank: WHEEL_FRAMES,
+  rocketGunner: ON_FOOT_FRAMES,
 };
 
 /**
@@ -57,6 +59,7 @@ export function unitFrame(kind: UnitKind, phase: number | null, load: number): n
     case "rifleman":
     case "medic":
     case "mechanic":
+    case "rocketGunner":
       return phase === null ? ON_FOOT_STAND : ON_FOOT_CYCLE[phase % STEP_PHASES]!;
     case "raider":
     case "troopCarrier":
@@ -69,7 +72,7 @@ export function unitFrame(kind: UnitKind, phase: number | null, load: number): n
 
 const C = ART.concrete;
 const K = C[0];
-const { glass, khaki, hazard, ore, smoke, skin, ward, aid, hardHat, overalls } = ART;
+const { glass, khaki, hazard, ore, smoke, skin, ward, aid, hardHat, overalls, flakVest, launcher } = ART;
 
 /** How dark the shadow a Unit casts on the ground is (0..255). */
 const SHADOW_ALPHA = 90;
@@ -513,6 +516,50 @@ function paintRifleman(buf: PixelBuffer, colours: Ramp, facing: number, frame: n
   }
 }
 
+/** How far the launcher reaches ahead of the shoulder and behind it, in art pixels: well past a rifle's muzzle, and out behind the back, which no rifle is. */
+const LAUNCHER_AHEAD = 4.5;
+const LAUNCHER_BEHIND = 2.5;
+
+/**
+ * Rocket Gunner: a helmet in its Player's colour like the Rifleman's, since
+ * both are fighters, but over a dark slate vest where he wears khaki, with
+ * shoulder pads in its Player's colour. The launcher is what tells it at a
+ * glance: a pale tube across the right shoulder, sticking out in front and
+ * behind, with the warhead bright at its mouth.
+ */
+function paintRocketGunner(buf: PixelBuffer, colours: Ramp, facing: number, frame: number): void {
+  const a = (facing / FACINGS) * Math.PI * 2;
+  const dx = Math.cos(a);
+  const dy = Math.sin(a);
+  const left = FIGURE_LEFT;
+  const topRow = FIGURE_TOP;
+  // Helmet, two rows, with a dark band at its rim where the Rifleman's is plain.
+  setPixel(buf, left, topRow, colours.light);
+  setPixel(buf, left + 1, topRow, colours.mid);
+  setPixel(buf, left + 2, topRow, colours.dark);
+  for (const i of [0, 1, 2]) setPixel(buf, left + i, topRow + 1, C[1]);
+  paintFace(buf, dx, dy, colours.dark);
+  // Vest, three rows, with a pad at each shoulder.
+  for (let row = 0; row < 3; row++) {
+    setPixel(buf, left, topRow + 3 + row, flakVest.light);
+    setPixel(buf, left + 1, topRow + 3 + row, flakVest.mid);
+    setPixel(buf, left + 2, topRow + 3 + row, flakVest.dark);
+  }
+  for (const row of [0, 1]) {
+    setPixel(buf, left - 1, topRow + 3 + row, row === 0 ? colours.light : colours.mid);
+    setPixel(buf, left + 3, topRow + 3 + row, row === 0 ? colours.mid : colours.dark);
+  }
+  paintLegs(buf, dx, frame);
+  // The tube lies on the right shoulder: level with the shoulders seen from the side, beside the head seen
+  // from front or back, so the face and helmet always show. Put on before the outline, which closes round it
+  // and makes it a pixel thicker to the eye than a rifle, which is drawn over the outline.
+  const tube = ray(facing, -LAUNCHER_BEHIND, LAUNCHER_AHEAD, -0.5 - 2 * dy, -1.5);
+  for (const [i, [x, y]] of tube.entries()) {
+    setPixel(buf, x, y, i === tube.length - 1 ? launcher.nose : i < 3 ? launcher.shade : launcher.tube);
+  }
+  outline(buf);
+}
+
 /** Burns and soot on a damaged Unit: the same shape with some pixels blackened. */
 function scorch(buf: PixelBuffer, salt: number, blotch: number): void {
   for (let y = 0; y < buf.height; y++) {
@@ -538,7 +585,7 @@ function castShadow(buf: PixelBuffer): void {
   for (const [x, y] of cast) setPixel(buf, x, y, ART.fog, SHADOW_ALPHA);
 }
 
-const SALT: Readonly<Record<UnitKind, number>> = { rifleman: 71, raider: 72, harvester: 73, medic: 74, troopCarrier: 75, mechanic: 76, tank: 77 };
+const SALT: Readonly<Record<UnitKind, number>> = { rifleman: 71, raider: 72, harvester: 73, medic: 74, troopCarrier: 75, mechanic: 76, tank: 77, rocketGunner: 78 };
 
 const PAINTERS: Readonly<Record<UnitKind, (buf: PixelBuffer, colours: Ramp, facing: number, frame: number) => void>> = {
   rifleman: paintRifleman,
@@ -548,6 +595,7 @@ const PAINTERS: Readonly<Record<UnitKind, (buf: PixelBuffer, colours: Ramp, faci
   harvester: paintHarvester,
   troopCarrier: paintTroopCarrier,
   tank: paintTank,
+  rocketGunner: paintRocketGunner,
 };
 
 /** One frame of a Unit in its owner's colours, facing one of the 16 ways; `damaged` gives its look below half health. */

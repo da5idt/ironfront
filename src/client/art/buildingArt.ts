@@ -43,6 +43,8 @@ export const IDLE_FRAMES: Readonly<Record<BuildingKind, number>> = {
   turret: 8,
   hospital: 16,
   powerPlant: 16,
+  // A Wall stands still: its pieces differ by what they join, not by time.
+  wall: 1,
 };
 export const DAMAGE_FRAMES = 16;
 
@@ -587,6 +589,68 @@ const paintPowerPlant: Painter = (b, t, f) => {
   b.rect(2, 21, 7, 1, t.dark);
 };
 
+/** How many pieces a Wall has: one for each set of its four sides it can join. */
+export const WALL_PIECES = 16;
+/** The sides a Wall piece joins, as bits of its number: north 1, east 2, south 4, west 8. */
+export type WallSide = 1 | 2 | 4 | 8;
+
+/** Whether the piece numbered `joins` joins the Wall on that side. */
+export function isJoined(joins: number, side: WallSide): boolean {
+  return (joins & side) !== 0;
+}
+
+/** True for a Building kind drawn in pieces that join the same kind beside it. */
+export function joinsNeighbours(kind: BuildingKind): boolean {
+  return kind === "wall";
+}
+
+/** The Wall's middle block takes these pixels of its Cell each way; an arm runs from it to the Cell's edge. */
+const WALL_FROM = 2;
+const WALL_TO = 9;
+/** Rows of front face under the top, the lowest of them the outline. */
+const WALL_FACE = 3;
+
+/**
+ * One Wall piece: a block in the middle of the Cell with an arm to each side
+ * it joins, so Walls side by side read as one wall. Seen like every Building:
+ * the top from above, the front face toward the viewer where no arm runs south.
+ */
+function wallPiece(b: Brush, t: Ramp, joins: number): void {
+  const U = ART_CELL_PX;
+  const inBlock = (v: number) => v >= WALL_FROM && v <= WALL_TO;
+  /** Whether a pixel is wall. Beyond the Cell on a joined side the next Wall carries on, so that counts too. */
+  const wall = (x: number, y: number): boolean => {
+    if (y < 0) return isJoined(joins, 1) && inBlock(x);
+    if (x >= U) return isJoined(joins, 2) && inBlock(y);
+    if (y >= U) return isJoined(joins, 4) && inBlock(x);
+    if (x < 0) return isJoined(joins, 8) && inBlock(y);
+    if (inBlock(x) && inBlock(y)) return true;
+    if (inBlock(x)) return y < WALL_FROM ? isJoined(joins, 1) : isJoined(joins, 4);
+    if (inBlock(y)) return x > WALL_TO ? isJoined(joins, 2) : isJoined(joins, 8);
+    return false;
+  };
+  for (let y = 0; y < U; y++) {
+    for (let x = 0; x < U; x++) {
+      if (!wall(x, y)) continue;
+      const edge = !wall(x - 1, y) || !wall(x + 1, y) || !wall(x, y - 1) || !wall(x, y + 1);
+      let face = false;
+      for (let d = 1; d <= WALL_FACE; d++) face ||= !wall(x, y + d);
+      b.px(x, y, edge ? K : face ? C[3] : !wall(x, y - 2) ? C[6] : C[5]);
+    }
+  }
+  // The owner's mark on the top of the middle block, which every piece has.
+  b.rect(5, 4, 2, 2, t.mid);
+  b.px(5, 4, t.light);
+  b.px(6, 5, t.dark);
+}
+
+/** The Wall piece that joins the sides in `joins` (see WallSide), in its owner's colours. */
+export function paintWallPiece(owner: PlayerId, joins: number): PixelBuffer {
+  const b = brushOn(createPixelBuffer(ART_CELL_PX, ART_CELL_PX));
+  wallPiece(b, ART.player[owner], joins);
+  return b.buf;
+}
+
 const PAINTERS: Readonly<Record<BuildingKind, Painter>> = {
   hq: paintHq,
   refinery: paintRefinery,
@@ -595,6 +659,7 @@ const PAINTERS: Readonly<Record<BuildingKind, Painter>> = {
   turret: paintTurret,
   hospital: paintHospital,
   powerPlant: paintPowerPlant,
+  wall: (b, t) => wallPiece(b, t, 0),
 };
 
 /** The Turret's gun, a domed head and a barrel, facing one of the 16 ways. */
@@ -651,6 +716,8 @@ const DAMAGE: Readonly<Record<BuildingKind, DamageSpots>> = {
   turret: { fires: [[3, 3]], cracks: [[7, 2, 9, 4]] },
   hospital: { fires: [[9, 12], [18, 7]], cracks: [[3, 4, 6, 7], [15, 9, 19, 13]] },
   powerPlant: { fires: [[7, 10], [18, 9]], cracks: [[3, 5, 6, 8], [14, 16, 19, 20]] },
+  // No fire: a line of Walls would be a line of smoke. Its cracks stay on the middle, which every piece has.
+  wall: { fires: [], cracks: [[3, 3, 5, 6], [6, 5, 8, 8], [7, 3, 8, 4]] },
 };
 
 /**

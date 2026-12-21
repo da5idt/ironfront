@@ -105,11 +105,14 @@ describe("Computer Opponent against itself on Riverford: support Units and the a
     seen = playAndWatch(10 * MINUTES);
   }, 60_000);
 
-  /** Long enough to build the Hospital and to train one Unit of each kind once the first wave has set off. */
-  const SUPPORT_WITHIN = 2 * MINUTES;
+  /**
+   * Long enough to build the Hospital, and the Power Plant it may need first, and to train one Unit of each kind
+   * once the first wave has set off.
+   */
+  const SUPPORT_WITHIN = 2.5 * MINUTES;
 
   it.each([0, 1] as const)(
-    "Player %i has a Medic, a Mechanic and a Troop Carrier within two minutes of its first wave setting off",
+    "Player %i has a Medic, a Mechanic and a Troop Carrier within two and a half minutes of its first wave setting off",
     (player) => {
       const s = seen[player];
       expect(s.buildOrderStood).not.toBeNull();
@@ -122,15 +125,17 @@ describe("Computer Opponent against itself on Riverford: support Units and the a
   );
 
   it.each([
-    [0, 20],
-    [1, 40],
+    [0, 24],
+    [1, 33],
   ] as const)(
     "Player %i spends nothing on support before its first wave has set off, which finds its army as large as it was without",
     (player, armyWithout) => {
       const s = seen[player];
       expect(s.waves[0]!.tick).toBe(OPPONENT.firstWaveTick);
       expect(s.firstSupportSpend).toBeGreaterThanOrEqual(s.waves[0]!.tick);
-      // What the same Match gave before the Opponent kept a Hospital, support Units or a Troop Carrier.
+      // What the same Match gives with nothing spent on a Hospital, support Units or a Troop Carrier. Before power
+      // it was 20 and 40: each Player has paid for Power Plants since, and its Harvesters now come back to the Ore
+      // by their Refinery once a scout seen there has fallen or gone, which Player 0's never did.
       expect(s.armyAtFirstWave).toBe(armyWithout);
     },
   );

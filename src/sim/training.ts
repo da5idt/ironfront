@@ -3,6 +3,8 @@ import { OK, reject } from "./commands";
 import type { CommandHandler } from "./handlers";
 import { freeCellAround } from "./building";
 import { claimedCells, freeCellNear, orderMoveTo } from "./movement";
+import { workShares } from "./power";
+import { lockedUnitReason } from "./prerequisites";
 import type { BuildingState, MatchState, UnitState } from "./state";
 import { inBounds, spawnUnit } from "./state";
 import { TRAINING, UNIT_STATS } from "./tuning";
@@ -14,7 +16,7 @@ import type { BuildingKind, CellPos, EntityId, PlayerId, UnitKind } from "./type
 
 /** What each Building can train, in panel order. Buildings not listed train nothing. */
 export const TRAINS: Readonly<Partial<Record<BuildingKind, readonly UnitKind[]>>> = {
-  barracks: ["rifleman"],
+  barracks: ["rifleman", "rocketGunner"],
   vehicleFactory: ["raider", "harvester", "mechanic", "troopCarrier", "tank"],
   hospital: ["medic"],
 };
@@ -49,14 +51,15 @@ function ownTrainer(m: MatchState, player: PlayerId, id: EntityId): BuildingStat
 
 /**
  * Per-Tick system: each training Building works one Tick on the first Unit in
- * its queue. A finished Unit steps out onto a free Cell beside the Building;
+ * its queue, or less of one while its Player is short of power. A finished Unit steps out onto a free Cell beside the Building;
  * if every nearby Cell is taken it waits, finished, and tries again next Tick.
  */
 export function trainUnits(m: MatchState): void {
+  const work = workShares(m);
   for (const b of m.buildings.values()) {
     const head = b.queue[0];
     if (!head) continue;
-    if (b.trainTicksDone < UNIT_STATS[head].trainTicks) b.trainTicksDone++;
+    if (b.trainTicksDone < UNIT_STATS[head].trainTicks) b.trainTicksDone += work[b.owner];
     if (b.trainTicksDone < UNIT_STATS[head].trainTicks) continue;
     const cell = freeCellAround(m, b);
     if (!cell) continue;
@@ -87,6 +90,9 @@ export const handleTrain: CommandHandler<"train"> = (m, player, command): Comman
   const b = ownTrainer(m, player, command.buildingId);
   if (typeof b === "string") return reject(b);
   if (!TRAINS[b.kind]!.includes(command.kind)) return reject("that Building cannot train that Unit");
+  // Asked here and nowhere later: a Unit already in the queue comes out whatever is lost meanwhile.
+  const locked = lockedUnitReason(m, player, command.kind);
+  if (locked) return reject(locked);
   if (b.queue.length >= TRAINING.queueSize) return reject("the queue is full");
   const state = m.players[player];
   const cost = UNIT_STATS[command.kind].cost;

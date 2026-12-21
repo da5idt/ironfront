@@ -1,4 +1,4 @@
-import { BUILDING_STATS, type BuildingKind, type BuildingView, type CellPos, type EntityId, PLAYER_IDS, type PlayerId, TICKS_PER_SECOND } from "../../sim";
+import { BUILDING_STATS, type BuildingKind, type BuildingView, type CellPos, type EntityId, type LineCell, type LineCellState, PLAYER_IDS, type PlayerId, TICKS_PER_SECOND } from "../../sim";
 import { ART } from "./artPalette";
 import { isBurning } from "./buildingArt";
 import { hash2 } from "./hash";
@@ -14,6 +14,7 @@ import {
 } from "./spriteSheet";
 import { tintSprite } from "./spriteTemplate";
 import { ART_CELL_PX } from "./terrainArt";
+import { joinsOf } from "./wallJoins";
 
 // Draws Buildings into the pixel world from the sprite sheet. Every sprite is
 // turned into a canvas once, here at startup; drawing a frame only copies them.
@@ -30,17 +31,28 @@ interface BuildingCanvases {
   readonly frames: readonly HTMLCanvasElement[];
   readonly shadow: HTMLCanvasElement;
   readonly gun: readonly HTMLCanvasElement[] | null;
+  /** A Wall's pieces by the sides they join, each with its shadow; null for a kind drawn whole. */
+  readonly pieces: readonly { readonly frame: HTMLCanvasElement; readonly shadow: HTMLCanvasElement }[] | null;
   /** The still picture with the gun on it, for buttons. */
   readonly icon: HTMLCanvasElement;
-  /** The placement preview: [fits, blocked]. */
-  readonly placing: readonly [HTMLCanvasElement, HTMLCanvasElement];
+  /** The placement preview: [fits, blocked, not affordable]. */
+  readonly placing: readonly [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement];
 }
+
+/** The wash of each Cell of a line being laid, and which preview picture goes with it. */
+const LINE_LOOK: Record<LineCellState, { readonly wash: string; readonly picture: 0 | 1 | 2 }> = {
+  placed: { wash: ART.placing.fits, picture: 0 },
+  blocked: { wash: ART.placing.blocked, picture: 1 },
+  unaffordable: { wash: ART.placing.short, picture: 2 },
+};
 
 /** What the placement preview needs: the same shape as Overlay.placement. */
 export interface PlacingPreview {
   readonly kind: BuildingKind;
   readonly at: CellPos;
   readonly valid: boolean;
+  /** While a line is being dragged: each of its Cells, drawn in place of the one footprint. */
+  readonly line?: readonly LineCell[];
 }
 
 const gunOffset = (TURRET_GUN_PX - ART_CELL_PX) / 2;
@@ -80,8 +92,9 @@ export class BuildingPainter {
             frames: sprite.frames.map(toCanvas),
             shadow: toCanvas(sprite.shadow),
             gun: sprite.gun?.map(toCanvas) ?? null,
+            pieces: sprite.pieces?.map((p) => ({ frame: toCanvas(p.frame), shadow: toCanvas(p.shadow) })) ?? null,
             icon,
-            placing: [tinted(icon, ART.placing.fits), tinted(icon, ART.placing.blocked)],
+            placing: [tinted(icon, ART.placing.fits), tinted(icon, ART.placing.blocked), tinted(icon, ART.placing.short)],
           };
         }),
       );
@@ -115,17 +128,23 @@ export class BuildingPainter {
     const seconds = time / TICKS_PER_SECOND;
     // Remembered Buildings are as last seen, so they neither rise nor move.
     const rise = (b: BuildingView) => (b.remembered ? 1 : risen(b));
+    // Which piece each Wall is drawn with, from the Walls this view lists beside it.
+    const joins = joinsOf(buildings);
     // Three passes, so no Building's shadow or smoke is hidden by a neighbour drawn after it.
     for (const b of buildings) {
       const progress = rise(b);
       if (progress <= 0) continue;
       art.globalAlpha = progress;
-      art.drawImage(this.of(b.kind, b.owner).shadow, b.x * U + SHADOW_OFFSET, b.y * U + SHADOW_OFFSET);
+      const sprite = this.of(b.kind, b.owner);
+      const shadow = sprite.pieces?.[joins.get(b.id) ?? 0]?.shadow ?? sprite.shadow;
+      art.drawImage(shadow, b.x * U + SHADOW_OFFSET, b.y * U + SHADOW_OFFSET);
     }
     art.globalAlpha = 1;
     for (const b of buildings) {
       const sprite = this.of(b.kind, b.owner);
-      const frame = sprite.frames[b.remembered ? 0 : loopFrame(sprite.frames.length, BUILDING_FPS, seconds, b.id * 5)]!;
+      const frame =
+        sprite.pieces?.[joins.get(b.id) ?? 0]?.frame ??
+        sprite.frames[b.remembered ? 0 : loopFrame(sprite.frames.length, BUILDING_FPS, seconds, b.id * 5)]!;
       const x = b.x * U;
       const y = b.y * U;
       const progress = rise(b);
@@ -168,10 +187,23 @@ export class BuildingPainter {
     }
   }
 
-  /** The Building being placed, in `owner`'s colours washed green where it fits and red where it does not. */
+  /** The Building being placed, in `owner`'s colours washed green where it fits and red where it does not; a line being dragged, Cell by Cell. */
   drawPlacing(art: CanvasRenderingContext2D, placing: PlacingPreview, owner: PlayerId): void {
     const sprite = this.of(placing.kind, owner);
     const off = sprite.gun ? gunOffset : 0;
+    if (placing.line) {
+      // A line is of one-Cell pieces: each Cell shows what becomes of it.
+      for (const cell of placing.line) {
+        const look = LINE_LOOK[cell.state];
+        art.globalAlpha = 0.3;
+        art.fillStyle = look.wash;
+        art.fillRect(cell.x * ART_CELL_PX, cell.y * ART_CELL_PX, ART_CELL_PX, ART_CELL_PX);
+        art.globalAlpha = PLACING_ALPHA;
+        art.drawImage(sprite.placing[look.picture], cell.x * ART_CELL_PX - off, cell.y * ART_CELL_PX - off);
+      }
+      art.globalAlpha = 1;
+      return;
+    }
     const x = placing.at.x * ART_CELL_PX;
     const y = placing.at.y * ART_CELL_PX;
     const { width, height } = BUILDING_STATS[placing.kind];

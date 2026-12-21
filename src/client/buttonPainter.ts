@@ -5,6 +5,7 @@ import {
   BUTTON_COST,
   BUTTON_DISABLED_TEXT,
   BUTTON_KEY_BG,
+  BUTTON_LOCKED,
   BUTTON_WELL,
   HUD_TEXT,
 } from "./palette";
@@ -57,6 +58,12 @@ export interface MenuButton {
   readonly corner: string | null;
   /** Up to two short lines under the cost; the text column is narrow beside the picture. */
   readonly hints: readonly string[];
+  /**
+   * Why the button is locked, a short line or two; left out for a button that is not. It is shown in place of the
+   * hints, in its own colour so it stands out of the greyed button, and on a button too short for a line of hint
+   * it takes the cost's place: what the button needs matters before what it costs.
+   */
+  readonly reason?: readonly string[];
   /** A progress bar along the bottom; null for none. */
   readonly bar: { readonly share: number; readonly colour: string } | null;
   /** The frame, which says what the button is doing. */
@@ -120,6 +127,17 @@ export function menuButtonParts(height: number): MenuButtonParts {
   };
 }
 
+/**
+ * Where a button of some height shows why it is locked: on its lines of hint,
+ * on the cost's line when it has none, and nowhere only on a button too short
+ * for its key and cost, which the layout never makes while a menu fits at all.
+ */
+export function reasonPlace(height: number): "hints" | "costLine" | "none" {
+  const parts = menuButtonParts(height);
+  if (parts.hintYs.length > 0) return "hints";
+  return parts.costY !== null ? "costLine" : "none";
+}
+
 /** One build or train button in `rect`. Expects textBaseline "middle", as the panels set it. */
 export function drawMenuButton(ctx: CanvasRenderingContext2D, rect: Rect, button: MenuButton): void {
   const { picture, greyed } = button;
@@ -172,21 +190,30 @@ export function drawMenuButton(ctx: CanvasRenderingContext2D, rect: Rect, button
   // The key letter sits beside the cost: the name needs the whole line next to the picture.
   const key = parts.keyY === null ? null : menuKeyLabel(button.index);
   if (key !== null && parts.keyY !== null) drawKeyBadgeAt(ctx, key, textX, rect.y + parts.keyY);
-  if (parts.costY !== null) {
+  const reasonAt = button.reason ? reasonPlace(rect.height) : "none";
+  if (button.reason && reasonAt === "costLine" && parts.costY !== null) {
+    const x = key === null ? textX : textX + KEY_BADGE + 6;
+    ctx.fillStyle = BUTTON_LOCKED;
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    // Squeezed to what is left of the line beside the key.
+    ctx.fillText(button.reason.join(" "), x, rect.y + parts.costY, Math.max(0, textX + textW - x));
+  } else if (parts.costY !== null) {
     ctx.fillStyle = greyed ? BUTTON_DISABLED_TEXT : BUTTON_COST;
     ctx.font = "bold 13px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillText(`${button.cost}`, key === null ? textX : textX + KEY_BADGE + 6, rect.y + parts.costY);
     if (button.power) drawPowerMark(ctx, button.power, textX + textW, rect.y + parts.costY, greyed ? BUTTON_DISABLED_TEXT : null);
   }
-  ctx.fillStyle = greyed ? BUTTON_DISABLED_TEXT : HUD_TEXT;
+  ctx.fillStyle = button.reason ? BUTTON_LOCKED : greyed ? BUTTON_DISABLED_TEXT : HUD_TEXT;
   ctx.font = "11px system-ui, sans-serif";
   // With fewer lines than hints, the hints run on in the last line, squeezed to its width.
   const lines = parts.hintYs.length;
+  const shown = button.reason ?? button.hints;
   const hints =
-    button.hints.length > lines && lines > 0
-      ? [...button.hints.slice(0, lines - 1), button.hints.slice(lines - 1).join(" ")]
-      : button.hints.slice(0, lines);
+    shown.length > lines && lines > 0
+      ? [...shown.slice(0, lines - 1), shown.slice(lines - 1).join(" ")]
+      : shown.slice(0, lines);
   for (const [line, text] of hints.entries()) ctx.fillText(text, textX, rect.y + parts.hintYs[line]!, textW);
   if (button.bar && parts.barY !== null) {
     const bar = { x: textX, y: rect.y + parts.barY, width: textW, height: 4 };

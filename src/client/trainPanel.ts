@@ -3,6 +3,7 @@ import {
   type BuildingView,
   type Command,
   type EntityId,
+  type LockedView,
   TRAINING,
   type TrainingView,
   TRAINS,
@@ -22,8 +23,8 @@ export interface TrainButton {
 }
 
 export interface TrainButtonState {
-  /** "unaffordable" and "full" are greyed out. */
-  readonly status: "available" | "unaffordable" | "full";
+  /** "locked", "unaffordable" and "full" are greyed out; "locked" is for a Unit that needs a Building to stand first. */
+  readonly status: "available" | "locked" | "unaffordable" | "full";
   /** How many of this Unit are in the queue. */
   readonly queued: number;
   /** Progress of this Unit when it is the one in training, else null. */
@@ -51,15 +52,23 @@ export function trainButtonAt(buttons: readonly TrainButton[], x: number, y: num
   return buttons.find((b) => contains(b.rect, x, y))?.kind ?? null;
 }
 
-export function trainButtonState(credits: number, training: TrainingView, kind: UnitKind): TrainButtonState {
+/** `locked` is the view's locked Units: a Unit listed there is locked, ahead of a full queue and of Credits. */
+export function trainButtonState(
+  credits: number,
+  training: TrainingView,
+  kind: UnitKind,
+  locked: LockedView["units"],
+): TrainButtonState {
   const queued = training.queue.filter((k) => k === kind).length;
   const progress = training.queue[0] === kind ? training.progress : null;
   const status =
-    training.queue.length >= TRAINING.queueSize
-      ? "full"
-      : credits >= UNIT_STATS[kind].cost
-        ? "available"
-        : "unaffordable";
+    kind in locked
+      ? "locked"
+      : training.queue.length >= TRAINING.queueSize
+        ? "full"
+        : credits >= UNIT_STATS[kind].cost
+          ? "available"
+          : "unaffordable";
   return { status, queued, progress };
 }
 
@@ -67,6 +76,7 @@ export function trainButtonState(credits: number, training: TrainingView, kind: 
  * Left-click queues one more. Right-click cancels, but only on the button of
  * the newest queued Unit: cancelTraining always takes the newest, and a
  * right-click on another button would otherwise cancel a Unit it doesn't show.
+ * That holds on a locked button too: what was queued before it locked is still the person's to cancel.
  */
 export function trainClick(
   buildingId: EntityId,
@@ -74,9 +84,10 @@ export function trainClick(
   credits: number,
   kind: UnitKind,
   button: "left" | "right",
+  locked: LockedView["units"],
 ): Command | null {
   if (button === "right") {
     return training.queue.at(-1) === kind ? { type: "cancelTraining", buildingId } : null;
   }
-  return trainButtonState(credits, training, kind).status === "available" ? { type: "train", buildingId, kind } : null;
+  return trainButtonState(credits, training, kind, locked).status === "available" ? { type: "train", buildingId, kind } : null;
 }

@@ -145,6 +145,21 @@ export const UNIT_STATS: Readonly<Record<UnitKind, UnitStats>> = {
     reloadTicks: 1.5 * TICKS_PER_SECOND,
     sight: 5,
   },
+  rocketGunner: {
+    name: "Rocket Gunner",
+    class: "infantry",
+    cost: 250,
+    trainTicks: 7 * TICKS_PER_SECOND,
+    // Fragile, and slower on foot than a Rifleman under the launcher's weight: it needs an escort.
+    maxHp: 45,
+    speed: 1.3,
+    // A rocket: made for armour, good against walls, and nearly wasted on a figure on foot.
+    damage: 24,
+    against: { infantry: 0.25, vehicle: 1, building: 0.75 },
+    range: 4.5,
+    reloadTicks: 2 * TICKS_PER_SECOND,
+    sight: 5,
+  },
 };
 
 export const BUILDING_STATS: Readonly<Record<BuildingKind, BuildingStats>> = {
@@ -239,6 +254,20 @@ export const BUILDING_STATS: Readonly<Record<BuildingKind, BuildingStats>> = {
     range: 0,
     reloadTicks: 0,
   },
+  wall: {
+    name: "Wall",
+    cost: 50,
+    buildTicks: 1 * TICKS_PER_SECOND,
+    maxHp: 300,
+    width: 1,
+    height: 1,
+    // Its own Cell and the Cells touching it: a Wall is no lookout.
+    sight: 1,
+    damage: 0,
+    against: EVEN,
+    range: 0,
+    reloadTicks: 0,
+  },
 };
 
 /**
@@ -264,6 +293,15 @@ export function powerSupply(kind: BuildingKind): number {
 export function powerDraw(kind: BuildingKind): number {
   return POWER.draw[kind] ?? 0;
 }
+
+export const SHORT_OF_POWER = {
+  /**
+   * The share of a Tick's work that the HQ's production, a training queue and a Turret's reload get done in a
+   * Tick while their Player is short of power: a half, so each takes twice the Ticks. A half adds up exactly,
+   * so a Building or Unit is finished on the very Tick twice its time is up.
+   */
+  workShare: 0.5,
+} as const;
 
 /** Health a second a Unit restores in what it Tends, by what the target is; 0 where it cannot help. */
 export type TendRates = Readonly<Record<TendTargetClass, number>>;
@@ -358,6 +396,68 @@ export const PLACEMENT = {
   /** Most empty Cells allowed between a new Building and the nearest own Building. */
   maxGap: 3,
 } as const;
+
+/** Where a Building kind departs from the rules every Building follows. */
+export interface BuildingTraits {
+  /** False for a kind that does not keep its Player in the Match: one left with only such Buildings has lost. */
+  readonly countsForVictory: boolean;
+  /** False for a kind that Units and Turrets never pick as a target by themselves; an attack Command on one still works. */
+  readonly drawsFire: boolean;
+  /** False for a kind that other Buildings cannot be placed near by counting their gap from it. */
+  readonly anchorsPlacement: boolean;
+  /** Most empty Cells allowed between a new Building of this kind and the nearest own Building that anchors placement. */
+  readonly placementGap: number;
+  /** True for a kind placed as a straight line of several, each after the first paid for as it is placed. */
+  readonly laidInLines: boolean;
+}
+
+/** What holds for every kind not named below. */
+const USUAL_TRAITS: BuildingTraits = {
+  countsForVictory: true,
+  drawsFire: true,
+  anchorsPlacement: true,
+  placementGap: PLACEMENT.maxGap,
+  laidInLines: false,
+};
+
+/**
+ * The kinds that depart from the usual, each with only what differs. Every
+ * rule that asks goes through `buildingTraits`, so a new kind that is, say,
+ * no target by itself is a line of numbers here and no list of kinds anywhere.
+ */
+export const BUILDING_TRAITS: Readonly<Partial<Record<BuildingKind, Partial<BuildingTraits>>>> = {
+  // A Wall is only a wall: it wins nothing, an army does not stop to shoot at it, and a line of them
+  // cannot carry a base across the Map. It may stand farther out than other Buildings, to close a gap between them.
+  wall: { countsForVictory: false, drawsFire: false, anchorsPlacement: false, placementGap: 6, laidInLines: true },
+};
+
+/** Each kind's traits worked out once: combat asks for every Building in sight of every Unit, every Tick. */
+const TRAITS_OF = new Map<BuildingKind, BuildingTraits>();
+
+/** The traits of a Building kind: the usual ones, with what the table above changes for it. */
+export function buildingTraits(kind: BuildingKind): BuildingTraits {
+  let traits = TRAITS_OF.get(kind);
+  if (!traits) {
+    traits = { ...USUAL_TRAITS, ...BUILDING_TRAITS[kind] };
+    TRAITS_OF.set(kind, traits);
+  }
+  return traits;
+}
+
+/** True for a kind other Buildings may count their placement gap from. */
+export function anchorsPlacement(kind: BuildingKind): boolean {
+  return buildingTraits(kind).anchorsPlacement;
+}
+
+/** Most empty Cells between a new Building of that kind and the nearest own Building that anchors placement. */
+export function placementGap(kind: BuildingKind): number {
+  return buildingTraits(kind).placementGap;
+}
+
+/** True for a kind one place Command lays as a straight line of several. */
+export function laidInLines(kind: BuildingKind): boolean {
+  return buildingTraits(kind).laidInLines;
+}
 
 export const SELL = {
   /** The share of a Building's cost that comes back as Credits when it is sold; the sum is rounded down. */

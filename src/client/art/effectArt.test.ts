@@ -7,9 +7,12 @@ import {
   EFFECT_SECONDS,
   FALL_FRAMES,
   FALL_PX,
+  firesShells,
+  flightSeconds,
   HEAL_FRAMES,
   HEAL_PX,
   impactBlast,
+  isRocket,
   MARK_FADE_SECONDS,
   MARK_SECONDS,
   MUZZLE_FRAMES,
@@ -25,6 +28,7 @@ import {
   paintWreck,
   REPAIR_FRAMES,
   REPAIR_PX,
+  ROCKET_FLIGHT_SECONDS,
   RUBBLE_MARGIN,
   SOLD_FRAMES,
   SOLD_PX,
@@ -86,6 +90,7 @@ describe("blasts", () => {
     expect(impactBlast("raiderGun")).toBe("raiderGunImpact");
     expect(impactBlast("turretCannon")).toBe("turretCannonImpact");
     expect(impactBlast("tankCannon")).toBe("tankCannonImpact");
+    expect(impactBlast("rocketLauncher")).toBe("rocketLauncherImpact");
     // A shot from out of sight names no weapon.
     expect(impactBlast(null)).toBe("raiderGunImpact");
     expect(BLASTS.turretCannonImpact.radius).toBeGreaterThan(BLASTS.raiderGunImpact.radius);
@@ -93,9 +98,37 @@ describe("blasts", () => {
   });
 });
 
+describe("a rocket", () => {
+  it("lands with a burst of its own: wider than a Raider's hit, with more smoke than any gun's, and smaller than a Vehicle going up", () => {
+    const burst = BLASTS.rocketLauncherImpact;
+    expect(burst.radius).toBeGreaterThan(BLASTS.raiderGunImpact.radius);
+    expect(burst.radius).toBeLessThan(BLASTS.smallExplosion.radius);
+    for (const gun of ["rifleImpact", "raiderGunImpact", "turretCannonImpact", "tankCannonImpact"] as const) {
+      expect(burst.puffs).toBeGreaterThan(BLASTS[gun].puffs);
+      for (let f = 0; f < Math.min(burst.frames, BLASTS[gun].frames); f++) {
+        expect(same(paintBlast("rocketLauncherImpact", f), paintBlast(gun, f)), `${gun} frame ${f}`).toBe(false);
+      }
+    }
+    expect(colours(paintBlast("rocketLauncherImpact", 0)).has(ART.fire[3])).toBe(true);
+  });
+
+  it("is seen flying: it takes longer to its target than a bullet or a shell, and still gets there within half a second", () => {
+    for (const gun of ["rifle", "raiderGun", "turretCannon", "tankCannon"] as const) expect(flightSeconds(gun)).toBe(EFFECT_SECONDS.tracer);
+    expect(flightSeconds("rocketLauncher")).toBe(ROCKET_FLIGHT_SECONDS);
+    expect(ROCKET_FLIGHT_SECONDS).toBeGreaterThanOrEqual(3 * EFFECT_SECONDS.tracer);
+    expect(ROCKET_FLIGHT_SECONDS).toBeLessThanOrEqual(0.5);
+  });
+
+  it("is a rocket and not a shell or a bullet", () => {
+    expect(isRocket("rocketLauncher")).toBe(true);
+    for (const gun of ["rifle", "raiderGun", "turretCannon", "tankCannon"] as const) expect(isRocket(gun)).toBe(false);
+    expect(firesShells("rocketLauncher")).toBe(false);
+  });
+});
+
 describe("muzzle flashes", () => {
   it("point along each of the 16 facings and grow with the gun", () => {
-    for (const weapon of ["rifle", "raiderGun", "turretCannon", "tankCannon"] as const) {
+    for (const weapon of ["rifle", "raiderGun", "turretCannon", "tankCannon", "rocketLauncher"] as const) {
       const seen = new Set<string>();
       for (let facing = 0; facing < 16; facing++) {
         const buf = paintMuzzle(weapon, facing, 0);

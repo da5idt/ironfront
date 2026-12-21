@@ -22,6 +22,8 @@ describe("the Hospital", () => {
     // openMap(30, 30): Player 0's HQ is at the top left, Player 1's at the bottom right.
     for (const [player, at] of [[0, { x: 0, y: 6 }], [1, { x: 28, y: 22 }]] as const) {
       const match = createMatch(openMap(30, 30), 1);
+      // A Hospital needs a Barracks standing before the HQ will start it.
+      addTestBuilding(match, player, "barracks", { x: 14, y: player === 0 ? 0 : 28 });
       expect(issueCommand(match, player, { type: "startBuilding", kind: "hospital" })).toEqual({ ok: true });
       expect(getPlayerView(match, player).credits).toBe(ECONOMY.startingCredits - HOSPITAL.cost);
       run(match, HOSPITAL.buildTicks - 1);
@@ -38,7 +40,8 @@ describe("the Hospital", () => {
 
   it("follows the usual placement rules: not on another Building, not far from the Player's own", () => {
     const match = createMatch(openMap(30, 30), 1);
-    issueCommand(match, 0, { type: "startBuilding", kind: "hospital" });
+    addTestBuilding(match, 0, "barracks", { x: 14, y: 0 });
+    expect(issueCommand(match, 0, { type: "startBuilding", kind: "hospital" })).toEqual({ ok: true });
     run(match, HOSPITAL.buildTicks);
     expect(getPlayerView(match, 0).production?.ready).toBe(true);
     expect(issueCommand(match, 0, { type: "placeBuilding", at: { x: 1, y: 1 } }).ok).toBe(false);

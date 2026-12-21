@@ -1,9 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { createMatch, getPlayerView, OPPONENT, type PlayerView } from "../sim";
+import {
+  advanceTick,
+  type CellPos,
+  type Command,
+  createMatch,
+  type EntityId,
+  getPlayerView,
+  issueCommand,
+  type Match,
+  OPPONENT,
+  type PlayerView,
+  TICKS_PER_SECOND,
+  UNIT_STATS,
+} from "../sim";
 import { testMap } from "../sim/testing/maps";
-import { addTestBuilding, addTestUnit, setTestCredits } from "../sim/testing/setup";
+import { addTestBuilding, addTestUnit, setTestCredits, setTestOre, setTestUnitHp } from "../sim/testing/setup";
 import { buildCommands, trainCommands, type WaveNeeds } from "./economy";
-import { chooseOre, type DangerMemory, rememberDanger } from "./harvesting";
+import { chooseOre, type DangerMemory, GONE_RADIUS, harvestCommands, type PassedOver, rememberDanger } from "./harvesting";
+import { THINK_EVERY_TICKS } from "./opponent";
 
 // 40x40: Player 0's Refinery covers (4..6, 0..1). A near Ore Field at (8..9, 8)
 // and a far one at (20..21, 4), each watched by a Player 0 Rifleman so both are known.
@@ -16,11 +30,13 @@ const refinery = { x: 5.5, y: 1 };
 /** What the Opponent tells its economy until its first wave has set off. */
 const BEFORE_FIRST_WAVE: WaveNeeds = { firstWaveSent: false, nextWaveCovered: false };
 
-function scene(withEnemyAtNearField: boolean): PlayerView {
+function scene(withEnemyAtNearField: boolean, withEnemyAtFarField = false): PlayerView {
   const match = createMatch(testMap(rows), 1);
   addTestUnit(match, 0, "rifleman", { x: 9, y: 10 });
   addTestUnit(match, 0, "rifleman", { x: 20, y: 6 });
   if (withEnemyAtNearField) addTestUnit(match, 1, "rifleman", { x: 10, y: 11 });
+  // In sight of the Rifleman watching the far field, and within the danger radius of its Ore.
+  if (withEnemyAtFarField) addTestUnit(match, 1, "rifleman", { x: 24, y: 6 });
   return getPlayerView(match, 0);
 }
 
@@ -47,10 +63,81 @@ describe("choosing Ore for the Opponent's Harvesters", () => {
   });
 
   it("still takes the nearest field when no known field is safe", () => {
-    const view = scene(true);
-    const danger: DangerMemory = new Map([[999, { x: 20.5, y: 4.5, tick: view.tick }]]);
+    const view = scene(true, true);
+    const danger: DangerMemory = new Map();
     rememberDanger(danger, view);
+    expect(danger.size).toBe(2);
     expect(chooseOre(view, danger, refinery)).toEqual({ x: 8, y: 8 });
+  });
+});
+
+describe("a Harvester kept off the near field by an enemy fighter", () => {
+  const NEAR: CellPos = { x: 8, y: 8 };
+  const FAR: CellPos = { x: 20, y: 4 };
+
+  /**
+   * Player 0's Harvesters led as the Opponent leads them, on a real Match: at
+   * each think the sightings are noted from its own view and the harvest
+   * Commands given are issued. Returns where the Harvester was sent, think by think.
+   */
+  function lead(match: Match) {
+    const danger: DangerMemory = new Map();
+    const fields = new Map<EntityId, CellPos>();
+    const passedOver: PassedOver = new Map();
+    return (thinks: number): CellPos[] => {
+      const sent: CellPos[] = [];
+      for (let n = 0; n < thinks; n++) {
+        const view = getPlayerView(match, 0);
+        rememberDanger(danger, view);
+        const commands: Command[] = harvestCommands(view, danger, fields, () => 0, passedOver);
+        for (const command of commands) {
+          expect(issueCommand(match, 0, command), JSON.stringify(command)).toEqual({ ok: true });
+          if (command.type === "harvest") sent.push(command.target);
+        }
+        for (let t = 0; t < THINK_EVERY_TICKS; t++) advanceTick(match);
+      }
+      return sent;
+    };
+  }
+
+  /** Both fields known to Player 0, a Rifleman of its own by the near one, and one of Player 1's Riflemen at `enemyAt`. */
+  function staged(enemyAt: CellPos): { match: Match; enemy: EntityId } {
+    const match = createMatch(testMap(rows), 1);
+    addTestUnit(match, 0, "rifleman", { x: 9, y: 10 });
+    addTestUnit(match, 0, "rifleman", { x: 20, y: 6 });
+    return { match, enemy: addTestUnit(match, 1, "rifleman", enemyAt) };
+  }
+
+  it("goes back to the near field once the fighter has not been seen for a while, and not before", () => {
+    // Four Cells below Player 0's Rifleman: in its sight, out of either's range, so nobody fires.
+    const { match, enemy } = staged({ x: 9, y: 14 });
+    // More Ore in the far field than a Harvester digs in the time: it is not for want of Ore that it comes back.
+    setTestOre(match, FAR, 50_000);
+    const think = lead(match);
+    expect(think(1)).toEqual([FAR]);
+    // It walks off south into the Fog of War: gone from the view, but nobody saw it fall.
+    expect(issueCommand(match, 1, { type: "move", unitIds: [enemy], target: { x: 9, y: 36 } })).toEqual({ ok: true });
+    const whileRemembered = Math.floor(OPPONENT.dangerTicks / THINK_EVERY_TICKS) - 5;
+    expect(think(whileRemembered)).toEqual([]);
+    expect(getPlayerView(match, 0).units.some((u) => u.id === enemy)).toBe(false);
+    // The sighting is old soon after; a full Harvester unloads first, so allow it a trip home.
+    expect(think(120)).toEqual([NEAR]);
+    expect(getPlayerView(match, 0).map.ore[FAR.y * 40 + FAR.x]).toBeGreaterThan(0);
+  });
+
+  it("looks at enough ground round a last sighting: no Unit gets farther than that between two thinks", () => {
+    const fastest = Math.max(...Object.values(UNIT_STATS).map((stats) => stats.speed));
+    expect((fastest * THINK_EVERY_TICKS) / TICKS_PER_SECOND).toBeLessThanOrEqual(GONE_RADIUS);
+  });
+
+  it("goes back at once when the fighter is seen to fall, as a scout shot at the rally point is", () => {
+    // Beside Player 0's Rifleman and at its last health: it falls to the first shot.
+    const { match, enemy } = staged({ x: 10, y: 11 });
+    setTestUnitHp(match, enemy, 1);
+    const think = lead(match);
+    expect(think(1)).toEqual([FAR]);
+    expect(getPlayerView(match, 1).units.some((u) => u.id === enemy)).toBe(false);
+    expect(think(1)).toEqual([NEAR]);
   });
 });
 
@@ -62,6 +149,8 @@ describe("the Opponent short of Harvesters", () => {
     addTestBuilding(match, 0, "barracks", { x: 0, y: 6 });
     addTestBuilding(match, 0, "refinery", { x: 8, y: 0 });
     addTestBuilding(match, 0, "vehicleFactory", { x: 3, y: 6 });
+    // In power, with room for the Turret: what it holds back is then for the Harvester alone.
+    addTestBuilding(match, 0, "powerPlant", { x: 0, y: 10 });
     setTestCredits(match, 0, credits);
     return getPlayerView(match, 0);
   }

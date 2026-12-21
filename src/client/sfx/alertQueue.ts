@@ -12,6 +12,7 @@ export const ALERT_KINDS = [
   "buildingsUnderAttack",
   "unitFallen",
   "buildingLost",
+  "powerShort",
   "victory",
   "defeat",
 ] as const;
@@ -28,6 +29,7 @@ const ALERT_WORDS: Record<AlertKind, string> = {
   buildingsUnderAttack: "Your buildings are taking fire",
   unitFallen: "A unit has fallen",
   buildingLost: "A building was destroyed",
+  powerShort: "Power is running short",
   victory: "Victory",
   defeat: "Defeat",
 };
@@ -56,6 +58,7 @@ export const ALERT_COOLDOWN_S: Record<AlertKind, number> = {
   buildingsUnderAttack: 20,
   unitFallen: 8,
   buildingLost: 5,
+  powerShort: 5,
   victory: 0,
   defeat: 0,
 };
@@ -75,10 +78,12 @@ const isBattle = (kind: AlertKind): boolean => kind === "buildingsUnderAttack" |
 /**
  * Whether an alert is still worth saying however late. A Building or Unit
  * that is ready stays ready, and the Match stays over; nothing will raise
- * them a second time. The battle alerts and "Not enough Credits" are about
+ * them a second time. Short of power is raised on the change alone, so it
+ * is kept as well: dropped, it would never be heard while the Player stays short. The battle alerts and "Not enough Credits" are about
  * the moment.
  */
-const keeps = (kind: AlertKind): boolean => endsMatch(kind) || kind === "buildingReady" || kind === "unitTrained";
+const keeps = (kind: AlertKind): boolean =>
+  endsMatch(kind) || kind === "buildingReady" || kind === "unitTrained" || kind === "powerShort";
 
 interface Waiting {
   readonly kind: AlertKind;

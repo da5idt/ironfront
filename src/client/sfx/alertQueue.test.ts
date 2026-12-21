@@ -57,6 +57,7 @@ describe("alert wording", () => {
       "Your buildings are taking fire",
       "A unit has fallen",
       "A building was destroyed",
+      "Power is running short",
       "Victory",
       "Defeat",
     ]);
@@ -162,7 +163,8 @@ describe("the alert queue", () => {
     expect(takeAll(raised(["creditsShort", 0]), 6)).toEqual([]);
   });
 
-  it.each(["buildingReady", "unitTrained"] as const)("says %s however long it waited: it happened once and is still true", (kind) => {
+  // Short of power is told once, on the change, and nothing raises it again while the Player stays short.
+  it.each(["buildingReady", "unitTrained", "powerShort"] as const)("says %s however long it waited: it happened once and is still true", (kind) => {
     expect(takeAll(raised([kind, 0]), 30)).toEqual([kind]);
   });
 

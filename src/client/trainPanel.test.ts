@@ -26,7 +26,7 @@ describe("which Building the side panel trains from", () => {
 
 describe("train buttons", () => {
   it("lists what the Building trains, one button each, inside the area", () => {
-    expect(trainButtons(AREA, "barracks").map((b) => b.kind)).toEqual(["rifleman"]);
+    expect(trainButtons(AREA, "barracks").map((b) => b.kind)).toEqual(["rifleman", "rocketGunner"]);
     const buttons = trainButtons(AREA, "vehicleFactory");
     expect(buttons.map((b) => b.kind)).toEqual(["raider", "harvester", "mechanic", "troopCarrier", "tank"]);
     expect(buttons[1]!.rect.y).toBeGreaterThanOrEqual(buttons[0]!.rect.y + buttons[0]!.rect.height);
@@ -58,8 +58,8 @@ describe("train button state", () => {
   const busy: TrainingView = { queue: ["raider", "harvester", "raider"], progress: 0.4, rallyPoint: null };
 
   it("counts how many of that Unit are queued, with progress only on the one in training", () => {
-    expect(trainButtonState(cost, busy, "raider")).toEqual({ status: "available", queued: 2, progress: 0.4 });
-    expect(trainButtonState(UNIT_STATS.harvester.cost, busy, "harvester")).toEqual({
+    expect(trainButtonState(cost, busy, "raider", {})).toEqual({ status: "available", queued: 2, progress: 0.4 });
+    expect(trainButtonState(UNIT_STATS.harvester.cost, busy, "harvester", {})).toEqual({
       status: "available",
       queued: 1,
       progress: null,
@@ -67,23 +67,23 @@ describe("train button state", () => {
   });
 
   it("is greyed out when unaffordable or when the queue is full", () => {
-    expect(trainButtonState(cost - 1, idle, "raider").status).toBe("unaffordable");
+    expect(trainButtonState(cost - 1, idle, "raider", {}).status).toBe("unaffordable");
     const full: TrainingView = { queue: Array(TRAINING.queueSize).fill("harvester"), progress: 0, rallyPoint: null };
-    expect(trainButtonState(10_000, full, "raider").status).toBe("full");
+    expect(trainButtonState(10_000, full, "raider", {}).status).toBe("full");
   });
 });
 
 describe("clicking a train button", () => {
   it("trains with a left-click when available, and does nothing when greyed out", () => {
-    expect(trainClick(7, idle, 10_000, "raider", "left")).toEqual({ type: "train", buildingId: 7, kind: "raider" });
-    expect(trainClick(7, idle, 0, "raider", "left")).toBeNull();
+    expect(trainClick(7, idle, 10_000, "raider", "left", {})).toEqual({ type: "train", buildingId: 7, kind: "raider" });
+    expect(trainClick(7, idle, 0, "raider", "left", {})).toBeNull();
   });
 
   it("cancels with a right-click when the newest queued Unit is that kind", () => {
     const queued: TrainingView = { queue: ["raider", "harvester"], progress: 0.2, rallyPoint: null };
-    expect(trainClick(7, queued, 0, "harvester", "right")).toEqual({ type: "cancelTraining", buildingId: 7 });
+    expect(trainClick(7, queued, 0, "harvester", "right", {})).toEqual({ type: "cancelTraining", buildingId: 7 });
     // cancelTraining always takes the newest, so a right-click on the other button would cancel the wrong Unit.
-    expect(trainClick(7, queued, 0, "raider", "right")).toBeNull();
-    expect(trainClick(7, idle, 0, "raider", "right")).toBeNull();
+    expect(trainClick(7, queued, 0, "raider", "right", {})).toBeNull();
+    expect(trainClick(7, idle, 0, "raider", "right", {})).toBeNull();
   });
 });

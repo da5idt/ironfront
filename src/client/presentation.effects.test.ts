@@ -18,7 +18,7 @@ import {
   setTestCredits,
   setTestUnitHp,
 } from "../sim/testing/setup";
-import { EFFECT_SECONDS, MARK_SECONDS, MAX_EFFECTS, MAX_MARKS } from "./art/effectArt";
+import { EFFECT_SECONDS, MARK_SECONDS, MAX_EFFECTS, MAX_MARKS, ROCKET_FLIGHT_SECONDS } from "./art/effectArt";
 import { effectInSight, type Presentation, type PresentationEvent, present } from "./presentation";
 
 /** Runs a real Match and shows one Player's view to the presentation module after every Tick, as the client does. */
@@ -470,6 +470,49 @@ describe("a shot", () => {
     const longest = Math.max(EFFECT_SECONDS.muzzle, EFFECT_SECONDS.tracer + EFFECT_SECONDS.impact);
     seen.run(Math.ceil(longest * TICKS_PER_SECOND));
     expect(seen.state.effects).toEqual([]);
+  });
+});
+
+describe("a Rocket Gunner's shot", () => {
+  /** A Rocket Gunner's shot at a Harvester four Cells east of it. */
+  function rocket() {
+    const match = createMatch(openMap(30, 30), 1);
+    const gunner = addTestUnit(match, 0, "rocketGunner", { x: 10, y: 15 });
+    addTestUnit(match, 1, "harvester", { x: 14, y: 15 });
+    const seen = watch(match);
+    seen.run(1);
+    return { match, gunner, seen };
+  }
+
+  it("is a rocket: its own launch, a flight seen for longer than a bullet's, and its own burst when it lands", () => {
+    const { gunner, seen } = rocket();
+    const tick = seen.state.tick;
+    expect(seen.of("shotFired")).toEqual([
+      { kind: "shotFired", weapon: "rocketLauncher", shooter: gunner, from: { x: 10.5, y: 15.5 }, to: { x: 14.5, y: 15.5 }, landsInSight: true },
+    ]);
+    const flight = Math.round(ROCKET_FLIGHT_SECONDS * TICKS_PER_SECOND);
+    expect(flight).toBeGreaterThan(Math.round(EFFECT_SECONDS.tracer * TICKS_PER_SECOND));
+    expect(seen.state.effects).toMatchObject([
+      { kind: "muzzle", weapon: "rocketLauncher", at: { x: 10.5, y: 15.5 }, facing: 0, start: tick },
+      { kind: "tracer", weapon: "rocketLauncher", at: { x: 10.5, y: 15.5 }, to: { x: 14.5, y: 15.5 }, start: tick, end: tick + flight },
+      // The burst shows as the rocket gets there, not before.
+      { kind: "impact", weapon: "rocketLauncher", at: { x: 14.5, y: 15.5 }, start: tick + flight },
+    ]);
+  });
+
+  it("is hidden under Fog of War like any shot: the rocket is cut off at the first Cell not Visible, and its burst is not drawn there", () => {
+    const { match, seen } = rocket();
+    const [, flying, burst] = seen.state.effects;
+    const { map } = getPlayerView(match, 0);
+    const foggedFrom = (x: number) => ({
+      ...map,
+      visibility: map.visibility.map((v, i) => (i % map.width >= x ? ("fogged" as const) : v)),
+    });
+    expect([flying!, burst!].map((e) => effectInSight(e, map))).toEqual([1, 1]);
+    // It flies from x 10.5 to 14.5; with fog from column 12 on, only the first 1.5 of its 4 Cells show.
+    expect(effectInSight(flying!, foggedFrom(12))).toBeCloseTo(0.375, 1);
+    expect(effectInSight(burst!, foggedFrom(14))).toBe(0);
+    expect(effectInSight(flying!, foggedFrom(10))).toBe(0);
   });
 });
 

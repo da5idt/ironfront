@@ -22,7 +22,7 @@ import {
 import { hqCentre, isOpenGround, ownBuildings, ownPassengers, type Standing } from "./base";
 import { createCarrierMemory, driveToParking, isParked, ownCarriers, parkCommands, recall } from "./carrier";
 import { buildCommands, rallyCommands, rallyPoint, trainCommands, type WaveNeeds } from "./economy";
-import { type DangerMemory, harvestCommands, rememberDanger } from "./harvesting";
+import { type DangerMemory, harvestCommands, type PassedOver, rememberDanger } from "./harvesting";
 import { createMedicMemory, createTendMemory, medicCommands, tendCommands } from "./support";
 import { DEFEND_RADIUS, distanceTo, distanceToCell, nearest, STUCK_THINKS, waveReady, waveThreshold } from "./tactics";
 
@@ -122,6 +122,7 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
   let homeExplored = false;
   const danger: DangerMemory = new Map();
   const fields = new Map<EntityId, CellPos>();
+  const passedOver: PassedOver = new Map();
   const tendJobs = createTendMemory();
   const medics = createMedicMemory();
   const carriers = createCarrierMemory();
@@ -155,6 +156,7 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
     const alive = new Set([...own, ...ownPassengers(view)].map((u) => u.id));
     for (const id of notes.keys()) if (!alive.has(id)) notes.delete(id);
     for (const id of fields.keys()) if (!alive.has(id)) fields.delete(id);
+    for (const id of passedOver.keys()) if (!alive.has(id)) passedOver.delete(id);
     for (const u of own) note(u);
     rememberDanger(danger, view);
     // A Troop Carrier is armed, but it is no fighter: it is led on its own, and
@@ -171,7 +173,7 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
       ...buildCommands(view, placeFailures, needs),
       ...trainCommands(view, needs),
       ...rallyCommands(view),
-      ...harvestCommands(view, danger, fields, (u) => standing.thinks(u.id)),
+      ...harvestCommands(view, danger, fields, (u) => standing.thinks(u.id), passedOver),
       ...defend(view, army),
       ...attack(view, army),
       ...scout(view, army),

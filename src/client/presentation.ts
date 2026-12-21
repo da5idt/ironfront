@@ -19,6 +19,7 @@ import { FACINGS, TURRET_REST_FACING } from "./art/buildingArt";
 import {
   AFTER_BLAST_GAP_SECONDS,
   EFFECT_SECONDS,
+  flightSeconds,
   type EffectKind,
   MARK_SECONDS,
   type MarkKind,
@@ -150,6 +151,8 @@ export interface Presentation {
   readonly visibility: readonly Visibility[];
   /** Whether the HQ's Building was finished and waiting in the last view. */
   readonly ready: boolean;
+  /** Whether the Player was short of power in the last view. */
+  readonly short: boolean;
   /** Oldest first, never more than MAX_EFFECTS. */
   readonly effects: readonly Effect[];
   /** Oldest first, never more than MAX_MARKS. */
@@ -213,6 +216,8 @@ export type PresentationEvent =
   | { readonly kind: "buildingPlaced"; readonly building: BuildingKind; readonly owner: PlayerId; readonly at: Vec }
   /** The Player's HQ has finished its Building, which now waits to be placed. */
   | { readonly kind: "buildingReady" }
+  /** The Player has gone from enough power to short of power. Once on the change, not while it stays short. */
+  | { readonly kind: "powerShort" }
   /** One of the Player's own training Buildings (Barracks, Vehicle Factory, Hospital) has trained a Unit. */
   | { readonly kind: "unitTrained"; readonly unit: UnitKind }
   /**
@@ -240,6 +245,7 @@ const UNIT_WEAPON: Readonly<Record<UnitKind, Weapon | null>> = {
   // A light gun on a Vehicle's mount: it shares the Raider's flash and sound rather than getting a third small-arms look.
   troopCarrier: "raiderGun",
   tank: "tankCannon",
+  rocketGunner: "rocketLauncher",
 };
 
 export interface Presented {
@@ -336,7 +342,7 @@ export function present(prev: Presentation | null, view: PlayerView): Presented 
     visibleAt(x + reach, y + reach);
   const effect = (kind: EffectKind, at: Vec, more: Partial<Effect> = {}): void => {
     const start = more.start ?? tick;
-    effects.push({ kind, at, to: at, weapon: null, facing: 0, owner: me, ...more, start, end: start + ticksOf(EFFECT_SECONDS[kind]) });
+    effects.push({ kind, at, to: at, weapon: null, facing: 0, owner: me, ...more, start, end: more.end ?? start + ticksOf(EFFECT_SECONDS[kind]) });
   };
   const mark = (kind: MarkKind, at: Vec, more: Partial<Mark>): void => {
     marks.push({ kind, at, unit: null, owner: me, facing: 0, width: 0, height: 0, ...more, start: tick, end: tick + ticksOf(MARK_SECONDS[kind]) });
@@ -362,8 +368,10 @@ export function present(prev: Presentation | null, view: PlayerView): Presented 
     events.push({ kind: "shotFired", weapon, shooter: shooter.unit ?? shooter.turret, from, to, landsInSight });
     const facing = facingToward(to.x - from.x, to.y - from.y);
     effect("muzzle", from, { weapon, facing });
-    effect("tracer", from, { to, weapon, facing });
-    if (landsInSight) effect("impact", to, { weapon, start: tick + ticksOf(EFFECT_SECONDS.tracer) });
+    // A rocket is in the air for longer than a bullet, and its burst waits for it.
+    const lands = tick + ticksOf(flightSeconds(weapon));
+    effect("tracer", from, { to, weapon, facing, end: lands });
+    if (landsInSight) effect("impact", to, { weapon, start: lands });
   }
 
   const units = new Map<EntityId, UnitLook>();
@@ -532,6 +540,7 @@ export function present(prev: Presentation | null, view: PlayerView): Presented 
     }
 
     if (view.production?.ready && !last.ready) events.push({ kind: "buildingReady" });
+    if (view.power.short && !last.short) events.push({ kind: "powerShort" });
 
     // A new Unit of the Player's own was trained if a training Building had its kind at the head of
     // its queue, done or a Tick from done, and has since started afresh. (The Harvester that comes with a
@@ -564,6 +573,7 @@ export function present(prev: Presentation | null, view: PlayerView): Presented 
       buildings,
       visibility: view.map.visibility,
       ready: view.production?.ready ?? false,
+      short: view.power.short,
       // The oldest make room: in a fight too big to show whole, the newest flashes are the ones to see.
       effects: effects.length > MAX_EFFECTS ? effects.slice(-MAX_EFFECTS) : effects,
       marks: marks.length > MAX_MARKS ? marks.slice(-MAX_MARKS) : marks,

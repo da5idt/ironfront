@@ -51,6 +51,8 @@ describe("what a build button says about power", () => {
       ["turret", { text: "-20", supplies: false }],
       ["hospital", { text: "-20", supplies: false }],
       ["powerPlant", { text: "+100", supplies: true }],
+      // A Wall does neither, so its button shows no power mark.
+      ["wall", null],
     ]);
   });
 });

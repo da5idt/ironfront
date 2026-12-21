@@ -4,10 +4,13 @@ import {
   DAMAGE_FRAMES,
   FACINGS,
   IDLE_FRAMES,
+  joinsNeighbours,
   paintBuilding,
   paintDamage,
   paintTurretGun,
+  paintWallPiece,
   SMOKE_RISE,
+  WALL_PIECES,
 } from "./buildingArt";
 import type { PixelBuffer } from "./pixelBuffer";
 import { silhouette } from "./spriteTemplate";
@@ -33,6 +36,12 @@ export interface BuildingSprite {
    * screen), TURRET_GUN_PX square, to centre on the Turret's Cell.
    */
   readonly gun: readonly PixelBuffer[] | null;
+  /**
+   * Wall only: the piece for each set of sides it joins (see WallSide in
+   * buildingArt), each with its own shadow. Piece 0 joins nothing and is the
+   * still picture. Null for a kind that is drawn whole.
+   */
+  readonly pieces: readonly { readonly frame: PixelBuffer; readonly shadow: PixelBuffer }[] | null;
 }
 
 export interface DamageSprite {
@@ -67,6 +76,12 @@ export function buildingSprite(kind: BuildingKind, owner: PlayerId): BuildingSpr
       frames,
       shadow: silhouette(frames[0]!, ART.fog, SHADOW_ALPHA),
       gun: kind === "turret" ? Array.from({ length: FACINGS }, (_, facing) => paintTurretGun(owner, facing)) : null,
+      pieces: joinsNeighbours(kind)
+        ? Array.from({ length: WALL_PIECES }, (_, joins) => {
+            const frame = paintWallPiece(owner, joins);
+            return { frame, shadow: silhouette(frame, ART.fog, SHADOW_ALPHA) };
+          })
+        : null,
     };
     buildings.set(key, sprite);
   }

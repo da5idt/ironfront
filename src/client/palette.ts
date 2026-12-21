@@ -34,6 +34,8 @@ export const BUTTON_KEY_BG = BUTTON_EDGE;
 export const BUTTON_WELL = "#0d1014";
 export const BUTTON_COST = "#f0c040";
 export const BUTTON_READY_EDGE = "#5fd35f";
+/** A locked button's reason, and its frame for a moment after it is pressed: warm, so it stands out of the greyed text without reading as an alarm. */
+export const BUTTON_LOCKED = "#d9a760";
 /** The frame round the button of the Building being placed. */
 export const BUTTON_PLACING_EDGE = "#f4f4a0";
 /** The sound strip: lit and unlit steps of a volume level, and a muted channel's mark. */

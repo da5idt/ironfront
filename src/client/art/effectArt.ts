@@ -12,11 +12,16 @@ import { paintUnit, UNIT_SPRITE_PX } from "./unitArt";
 // shows is here too, with the other art constants, as it is presentation only.
 
 /** The guns in the game; each has its own flash, tracer and impact. */
-export type Weapon = "rifle" | "raiderGun" | "turretCannon" | "tankCannon";
+export type Weapon = "rifle" | "raiderGun" | "turretCannon" | "tankCannon" | "rocketLauncher";
 
 /** True for a gun that fires a shell, which flies as a fat round with smoke behind it, and not a bullet. */
 export function firesShells(weapon: Weapon): boolean {
   return weapon === "turretCannon" || weapon === "tankCannon";
+}
+
+/** True for the weapon whose round is a rocket: slow enough to be seen flying, on a flame, with smoke behind it. */
+export function isRocket(weapon: Weapon): boolean {
+  return weapon === "rocketLauncher";
 }
 
 /** How long each effect plays, in seconds of game time. */
@@ -35,6 +40,14 @@ export const EFFECT_SECONDS = {
 } as const;
 export type EffectKind = keyof typeof EFFECT_SECONDS;
 
+/** How long a rocket is in the air, whatever the distance: several times a bullet's blink, so the eye can follow it to its target. */
+export const ROCKET_FLIGHT_SECONDS = 0.35;
+
+/** How long a weapon's round takes to its target, in seconds of game time: how long its tracer shows, and when its impact begins. */
+export function flightSeconds(weapon: Weapon): number {
+  return isRocket(weapon) ? ROCKET_FLIGHT_SECONDS : EFFECT_SECONDS.tracer;
+}
+
 /** How long what a death leaves behind stays on the ground, in seconds; the last MARK_FADE_SECONDS of it fading out. */
 export const MARK_SECONDS = { wreck: 30, body: 20, rubble: 60 } as const;
 export type MarkKind = keyof typeof MARK_SECONDS;
@@ -50,7 +63,7 @@ export const MOST_AFTER_BLASTS = 6;
 export const AFTER_BLAST_GAP_SECONDS = 0.15;
 
 /** How far from the shooter's middle the flash sits, in art pixels: the end of the barrel. */
-export const MUZZLE_REACH: Readonly<Record<Weapon, number>> = { rifle: 5, raiderGun: 6, turretCannon: 10, tankCannon: 9 };
+export const MUZZLE_REACH: Readonly<Record<Weapon, number>> = { rifle: 5, raiderGun: 6, turretCannon: 10, tankCannon: 9, rocketLauncher: 6 };
 
 const { fire, smoke } = ART;
 
@@ -72,6 +85,8 @@ export const BLASTS = {
   turretCannonImpact: { radius: 5, frames: 5, puffs: 3, sparks: 5, salt: 15 },
   // A shell made to go through armour: a tighter burst than the Turret's, with more sparks off the plate.
   tankCannonImpact: { radius: 4, frames: 5, puffs: 2, sparks: 8, salt: 16 },
+  // A rocket's burst: a round ball of fire with more smoke rolling off it than any gun's hit, and smaller than a Vehicle going up.
+  rocketLauncherImpact: { radius: 6, frames: 6, puffs: 5, sparks: 4, salt: 17 },
 } as const satisfies Record<string, BlastShape>;
 export type BlastName = keyof typeof BLASTS;
 
@@ -80,6 +95,7 @@ export function impactBlast(weapon: Weapon | null): BlastName {
   if (weapon === "rifle") return "rifleImpact";
   if (weapon === "turretCannon") return "turretCannonImpact";
   if (weapon === "tankCannon") return "tankCannonImpact";
+  if (weapon === "rocketLauncher") return "rocketLauncherImpact";
   return "raiderGunImpact";
 }
 
@@ -145,9 +161,9 @@ export function paintBlast(name: BlastName, frame: number): PixelBuffer {
 export const MUZZLE_PX = 11;
 export const MUZZLE_FRAMES = 2;
 
-const MUZZLE_LENGTH: Readonly<Record<Weapon, number>> = { rifle: 2.4, raiderGun: 3.4, turretCannon: 4.8, tankCannon: 4.2 };
+const MUZZLE_LENGTH: Readonly<Record<Weapon, number>> = { rifle: 2.4, raiderGun: 3.4, turretCannon: 4.8, tankCannon: 4.2, rocketLauncher: 3 };
 /** How wide the flash is at the barrel, in art pixels. */
-const MUZZLE_WIDTH: Readonly<Record<Weapon, number>> = { rifle: 0.7, raiderGun: 1.2, turretCannon: 1.9, tankCannon: 1.6 };
+const MUZZLE_WIDTH: Readonly<Record<Weapon, number>> = { rifle: 0.7, raiderGun: 1.2, turretCannon: 1.9, tankCannon: 1.6, rocketLauncher: 1.4 };
 
 /** One frame of a muzzle flash pointing along one of the 16 facings: a bright tongue, then a short glow. */
 export function paintMuzzle(weapon: Weapon, facing: number, frame: number): PixelBuffer {

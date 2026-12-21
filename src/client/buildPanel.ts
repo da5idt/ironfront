@@ -17,11 +17,14 @@ export interface BuildButton {
   readonly rect: Rect;
 }
 
-/** What a build button shows. "unaffordable" and "busy" are greyed out. */
-export type ButtonState = "available" | "unaffordable" | "busy" | "building" | "ready";
+/**
+ * What a build button shows. "locked", "unaffordable" and "busy" are greyed
+ * out; "locked" is for a Building that needs another to stand first.
+ */
+export type ButtonState = "available" | "locked" | "unaffordable" | "busy" | "building" | "ready";
 
 /** What the panel reads from a PlayerView. */
-export type PanelView = Pick<PlayerView, "credits" | "production">;
+export type PanelView = Pick<PlayerView, "credits" | "production" | "locked">;
 
 export type PanelAction =
   | { readonly type: "command"; readonly command: Command }
@@ -61,10 +64,11 @@ export function buttonAt(buttons: readonly BuildButton[], x: number, y: number):
 
 export function buttonState(view: PanelView, kind: BuildingKind): ButtonState {
   const p = view.production;
-  if (p) {
-    if (p.kind !== kind) return "busy";
-    return p.ready ? "ready" : "building";
-  }
+  // The one under way first: it is finished and placed even if what it needed has gone since.
+  if (p?.kind === kind) return p.ready ? "ready" : "building";
+  // Then locked, ahead of a busy HQ and of Credits: those pass by themselves, and this is the one the person must act on.
+  if (kind in view.locked.buildings) return "locked";
+  if (p) return "busy";
   return view.credits >= BUILDING_STATS[kind].cost ? "available" : "unaffordable";
 }
 
@@ -87,6 +91,7 @@ export function panelClick(view: PanelView, kind: BuildingKind, button: "left" |
       return button === "right" ? { type: "command", command: { type: "cancelBuilding" } } : null;
     case "ready":
       return button === "left" ? { type: "place", kind } : { type: "command", command: { type: "cancelBuilding" } };
+    case "locked":
     case "unaffordable":
     case "busy":
       return null;

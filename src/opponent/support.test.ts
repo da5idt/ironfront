@@ -19,7 +19,7 @@ import {
 } from "../sim";
 import { RIVERFORD } from "../game/maps/riverford";
 import { testMap } from "../sim/testing/maps";
-import { addTestUnit, setTestBuildingHp, setTestCredits, setTestUnitHp } from "../sim/testing/setup";
+import { addTestBuilding, addTestUnit, setTestBuildingHp, setTestCredits, setTestUnitHp } from "../sim/testing/setup";
 import { IN_TOUCHING_CELL } from "../sim/tuning";
 import { createOpponent, type Opponent, THINK_EVERY_TICKS } from "./opponent";
 import { distanceToCell } from "./tactics";
@@ -394,6 +394,11 @@ describe("Computer Opponent's Medics and Mechanics when a wave sets off", () => 
 describe("Computer Opponent's Hospital on Riverford against a passive Player", () => {
   it("builds its Hospital after its build order, then keeps Medics and Mechanics", () => {
     const match = createMatch(RIVERFORD, 7);
+    // Player 0 gives no Commands. Turrets round its base (its HQ is at (4, 4)), and a Power Plant so that they fire
+    // at their full rate, hold the first waves off: the Hospital waits for a Power Plant of the Opponent's own, and
+    // without them the Match is won before the second Medic is out.
+    for (const at of [{ x: 9, y: 9 }, { x: 12, y: 6 }, { x: 6, y: 12 }, { x: 12, y: 11 }]) addTestBuilding(match, 0, "turret", at);
+    addTestBuilding(match, 0, "powerPlant", { x: 0, y: 0 });
     const opponent = createOpponent(1, 7);
     let orderStoodAtHospital: boolean | null = null;
     for (let t = 0; t < 8 * 60 * SECONDS && orderStoodAtHospital === null; t += THINK_EVERY_TICKS) {

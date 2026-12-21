@@ -6,6 +6,7 @@ import {
   type Command,
   OPPONENT,
   type PlayerView,
+  powerDraw,
   TRAINS,
   UNIT_STATS,
   type UnitKind,
@@ -20,10 +21,19 @@ import { chooseOre, type DangerMemory } from "./harvesting";
 /**
  * The fixed build order, as how many of each kind should stand once that step
  * is done (the starting Refinery counts), so a lost Building is rebuilt before
- * the order moves on.
+ * the order moves on. It is one the prerequisites allow: no step needs a
+ * Building that a step after it builds, so the HQ is never asked for a locked
+ * one, and what unlocks the rest (the Barracks, a Refinery, the Power Plant)
+ * is put back first when it is lost.
+ *
+ * The Power Plant has its own step because the Vehicle Factory needs one
+ * standing. It comes where keeping in power already put it, before the second
+ * Refinery, which the HQ's own supply does not cover beside a Barracks; the
+ * Power Plants after this one are still built as power asks (nextBuilding).
  */
 export const BUILD_ORDER: readonly (readonly [BuildingKind, number])[] = [
   ["barracks", 1],
+  ["powerPlant", 1],
   ["refinery", 2],
   ["vehicleFactory", 1],
   ["turret", 1],
@@ -75,8 +85,19 @@ function nextHospital(own: readonly BuildingView[], waves: WaveNeeds): BuildingK
   return waves.firstWaveSent && count(own, "hospital") === 0 ? "hospital" : null;
 }
 
-function nextBuilding(own: readonly BuildingView[], waves: WaveNeeds): BuildingKind | null {
-  return nextInOrder(own) ?? nextHospital(own, waves) ?? nextExtra(own);
+/**
+ * What the HQ starts next. The Opponent keeps itself in power: short of power
+ * (it lost a Power Plant), a Power Plant comes before anything else, wanted or
+ * not; and before a Building whose draw would leave it short, a Power Plant
+ * comes first. It goes by its own view's supply and draw, as the person does
+ * by the side panel.
+ */
+function nextBuilding(view: PlayerView, waves: WaveNeeds): BuildingKind | null {
+  const own = ownBuildings(view);
+  const wanted = nextInOrder(own) ?? nextHospital(own, waves) ?? nextExtra(own);
+  const { supply, draw, short } = view.power;
+  if (short || (wanted !== null && draw + powerDraw(wanted) > supply)) return "powerPlant";
+  return wanted;
 }
 
 /**
@@ -85,7 +106,7 @@ function nextBuilding(own: readonly BuildingView[], waves: WaveNeeds): BuildingK
  */
 function buildReserve(view: PlayerView, waves: WaveNeeds): number {
   if (view.production) return 0;
-  const next = nextBuilding(ownBuildings(view), waves);
+  const next = nextBuilding(view, waves);
   return next ? BUILDING_STATS[next].cost : 0;
 }
 
@@ -137,10 +158,11 @@ export function buildCommands(view: PlayerView, placeFailures: { count: number }
     return [{ type: "cancelBuilding" }];
   }
   if (production || !ownBuildings(view).some((b) => b.kind === "hq")) return [];
-  const kind = nextBuilding(ownBuildings(view), waves);
+  const kind = nextBuilding(view, waves);
   if (!kind) return [];
   // Short of Harvesters, the HQ leaves enough for one: Ore pays for everything else.
-  const held = kind === "vehicleFactory" || kind === "refinery" ? 0 : harvesterHoldBack(view);
+  // Not for a Power Plant: it is what stands between the Opponent and half speed, so it never waits.
+  const held = kind === "vehicleFactory" || kind === "refinery" || kind === "powerPlant" ? 0 : harvesterHoldBack(view);
   return view.credits - held >= BUILDING_STATS[kind].cost ? [{ type: "startBuilding", kind }] : [];
 }
 

@@ -1,4 +1,4 @@
-import { BUILDING_STATS, PLACEMENT } from "./tuning";
+import { anchorsPlacement, BUILDING_STATS, laidInLines, placementGap } from "./tuning";
 import type { BuildingKind, CellPos, Terrain } from "./types";
 import { cellIndexIn, isPassableTerrain } from "./types";
 import type { PlayerView } from "./view";
@@ -25,8 +25,8 @@ export interface PlacementGround {
   explored(x: number, y: number): boolean;
   /** True where a Building or Unit is in the way. */
   occupied(x: number, y: number): boolean;
-  /** The placing Player's own Buildings. */
-  readonly ownBuildings: readonly Footprint[];
+  /** The placing Player's own Buildings, of every kind: the rule leaves out those a gap is not counted from. */
+  readonly ownBuildings: readonly (Footprint & { readonly kind: BuildingKind })[];
 }
 
 /** Why a Building cannot go there, or null when it can. */
@@ -41,7 +41,8 @@ export function placementProblem(ground: PlacementGround, kind: BuildingKind, at
       if (ground.occupied(x, y)) return "something is in the way";
     }
   }
-  if (!ground.ownBuildings.some((b) => gap(b, spot) <= PLACEMENT.maxGap)) return "too far from own Buildings";
+  const most = placementGap(kind);
+  if (!ground.ownBuildings.some((b) => anchorsPlacement(b.kind) && gap(b, spot) <= most)) return "too far from own Buildings";
   return null;
 }
 
@@ -56,16 +57,10 @@ function covers(f: Footprint, x: number, y: number): boolean {
   return x >= f.x && y >= f.y && x < f.x + f.width && y < f.y + f.height;
 }
 
-/**
- * Whether the Player whose view this is may place `kind` with its top-left
- * Cell at `at`, judged only from what that Player knows. Remembered enemy
- * Buildings count as in the way. The Simulation applies the same rule to the
- * real Match, so it can still refuse a spot where an unseen Building stands
- * (hidden enemy Units don't count there: they are nudged aside instead).
- */
-export function canPlaceBuilding(view: PlayerView, kind: BuildingKind, at: CellPos): boolean {
+/** The Match as the placement rule sees it from a Player's view: only what that Player knows. Remembered enemy Buildings count as in the way. */
+function viewGround(view: PlayerView): PlacementGround {
   const { map } = view;
-  const ground: PlacementGround = {
+  return {
     width: map.width,
     height: map.height,
     terrain: map.terrain,
@@ -75,5 +70,86 @@ export function canPlaceBuilding(view: PlayerView, kind: BuildingKind, at: CellP
       view.units.some((u) => Math.floor(u.x) === x && Math.floor(u.y) === y),
     ownBuildings: view.buildings.filter((b) => b.owner === view.playerId),
   };
-  return placementProblem(ground, kind, at) === null;
+}
+
+/**
+ * Whether the Player whose view this is may place `kind` with its top-left
+ * Cell at `at`, judged only from what that Player knows. Remembered enemy
+ * Buildings count as in the way. The Simulation applies the same rule to the
+ * real Match, so it can still refuse a spot where an unseen Building stands
+ * (hidden enemy Units don't count there: they are nudged aside instead).
+ */
+export function canPlaceBuilding(view: PlayerView, kind: BuildingKind, at: CellPos): boolean {
+  return placementProblem(viewGround(view), kind, at) === null;
+}
+
+// Laying a line (the Wall). One rule, two callers again: the place Command
+// runs it on the real Match, and the client's preview and the Computer
+// Opponent run it on a PlayerView, so what is shown is what the Command does
+// with the same knowledge.
+
+/** What becomes of one Cell of a line: a piece is placed there, or the line has stopped by then and why. */
+export type LineCellState = "placed" | "blocked" | "unaffordable";
+
+export interface LineCell extends CellPos {
+  readonly state: LineCellState;
+}
+
+export interface LinePlan {
+  /**
+   * Every Cell from the start to the end, in order. The line stops at the first Cell that cannot take a piece or
+   * cannot be paid for; that Cell and every one after it carry why it stopped, whatever they hold themselves.
+   */
+  readonly cells: readonly LineCell[];
+  /** How many pieces are placed: the Cells before the stop. */
+  readonly placed: number;
+  /** Credits charged at placement: every piece but the first, which the HQ built and was paid for then. */
+  readonly cost: number;
+}
+
+/**
+ * The Cells from `from` to `to` along one row or column. An end Cell off the
+ * start's row and column is brought onto the longer of the two; when it is as
+ * far along as down, onto the row.
+ */
+export function lineCells(from: CellPos, to: CellPos): CellPos[] {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const alongRow = Math.abs(dx) >= Math.abs(dy);
+  const length = Math.abs(alongRow ? dx : dy);
+  const step = Math.sign(alongRow ? dx : dy);
+  const cells: CellPos[] = [];
+  for (let i = 0; i <= length; i++) {
+    cells.push(alongRow ? { x: from.x + i * step, y: from.y } : { x: from.x, y: from.y + i * step });
+  }
+  return cells;
+}
+
+/**
+ * What a line of `kind` from `from` to `to` comes to on that ground for a
+ * Player holding `credits`. A kind not laid in lines has a line of one Cell.
+ */
+export function linePlan(ground: PlacementGround, kind: BuildingKind, from: CellPos, to: CellPos, credits: number): LinePlan {
+  const each = BUILDING_STATS[kind].cost;
+  let stopped: LineCellState | null = null;
+  let placed = 0;
+  const cells = lineCells(from, laidInLines(kind) ? to : from).map((cell): LineCell => {
+    if (!stopped) {
+      if (placementProblem(ground, kind, cell) !== null) stopped = "blocked";
+      else if (placed > 0 && placed * each > credits) stopped = "unaffordable";
+      else placed++;
+    }
+    return { ...cell, state: stopped ?? "placed" };
+  });
+  return { cells, placed, cost: Math.max(0, placed - 1) * each };
+}
+
+/**
+ * The line as the Player whose view this is can know it: its own Credits and
+ * only what it sees or remembers. The place Command runs the same rule on the
+ * real Match, so it stops short of this plan only at a Building this Player
+ * has not seen.
+ */
+export function planBuildingLine(view: PlayerView, kind: BuildingKind, from: CellPos, to: CellPos): LinePlan {
+  return linePlan(viewGround(view), kind, from, to, view.credits);
 }
