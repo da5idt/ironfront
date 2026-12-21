@@ -520,8 +520,10 @@ export const OPPONENT = {
    * both are nearly wasted on Infantry, so they stiffen a wave and do not replace it.
    *
    * The Match two Opponents play against each other in the tests is sensitive to these two. With them as they
-   * are it is over at Tick 26126 of the 36000 it is given (23438 with both at 0); of the twenty-four pairs
-   * tried, Tanks from 0.05 to 0.2 and Rocket Gunners from 0.05 to 0.3, six were not over in time.
+   * are it is over at Tick 26134 of the 36000 it is given (23438 with both at 0); of the twenty-four pairs
+   * tried, Tanks from 0.05 to 0.2 and Rocket Gunners from 0.05 to 0.3, four were not over in time. Those do
+   * not end at all: in three the Ore runs out with fewer Units left at home than a wave asks for, and in one
+   * both Players lose their Harvesters and cannot pay for another.
    */
   tankShare: 0.1,
   rocketGunnerShare: 0.2,
