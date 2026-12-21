@@ -142,6 +142,23 @@ describe("a Player's power", () => {
     expect(power(match, 1)).toEqual({ supply: 50, draw: 70, short: true });
   });
 
+  it("is right on the Command that sells a Building: a sold Power Plant takes its supply with it, a sold Turret its draw", () => {
+    const match = createMatch(openMap(30, 30), 1);
+    addTestBuilding(match, 0, "powerPlant", { x: 0, y: 6 });
+    addTestBuilding(match, 0, "barracks", { x: 3, y: 6 });
+    addTestBuilding(match, 0, "turret", { x: 6, y: 6 });
+    expect(power(match)).toEqual({ supply: 150, draw: 70, short: false });
+    const sell = (kind: BuildingKind) =>
+      issueCommand(match, 0, { type: "sell", buildingId: own(match, 0, kind)[0]!.id });
+    // No Tick is run: the view asked for right after the Command already has the new sums.
+    expect(sell("powerPlant")).toEqual({ ok: true });
+    expect(power(match)).toEqual({ supply: 50, draw: 70, short: true });
+    expect(sell("turret")).toEqual({ ok: true });
+    expect(power(match)).toEqual({ supply: 50, draw: 50, short: false });
+    // Half of the Power Plant's 600 and of the Turret's 500 came back.
+    expect(getPlayerView(match, 0).credits).toBe(ECONOMY.startingCredits + 300 + 250);
+  });
+
   it("does not fall as a Power Plant loses health", () => {
     const match = createMatch(openMap(30, 30), 1);
     addTestBuilding(match, 0, "powerPlant", { x: 0, y: 6 });
