@@ -110,13 +110,14 @@ export interface LinePlan {
 /**
  * The Cells from `from` to `to` along one row or column. An end Cell off the
  * start's row and column is brought onto the longer of the two; when it is as
- * far along as down, onto the row.
+ * far along as down, onto the row. Never more than `most` Cells: a Command
+ * may name any end Cell at all, and no line is longer than the Map it is on.
  */
-export function lineCells(from: CellPos, to: CellPos): CellPos[] {
+export function lineCells(from: CellPos, to: CellPos, most: number): CellPos[] {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const alongRow = Math.abs(dx) >= Math.abs(dy);
-  const length = Math.abs(alongRow ? dx : dy);
+  const length = Math.min(Math.abs(alongRow ? dx : dy), most - 1);
   const step = Math.sign(alongRow ? dx : dy);
   const cells: CellPos[] = [];
   for (let i = 0; i <= length; i++) {
@@ -133,7 +134,7 @@ export function linePlan(ground: PlacementGround, kind: BuildingKind, from: Cell
   const each = BUILDING_STATS[kind].cost;
   let stopped: LineCellState | null = null;
   let placed = 0;
-  const cells = lineCells(from, laidInLines(kind) ? to : from).map((cell): LineCell => {
+  const cells = lineCells(from, laidInLines(kind) ? to : from, Math.max(ground.width, ground.height)).map((cell): LineCell => {
     if (!stopped) {
       if (placementProblem(ground, kind, cell) !== null) stopped = "blocked";
       else if (placed > 0 && placed * each > credits) stopped = "unaffordable";

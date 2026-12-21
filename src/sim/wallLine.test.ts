@@ -222,6 +222,16 @@ describe("the plan of a line, as the Player's view gives it", () => {
     expect([b.placed, b.cost]).toEqual([2, 50]);
   });
 
+  it("is never longer than the Map, however far off the end Cell is named", () => {
+    const match = wallReady(1000);
+    const far = { x: 2_000_000, y: 4 };
+    const plan = planBuildingLine(getPlayerView(match, 0), "wall", { x: 4, y: 4 }, far);
+    expect(plan.cells.length).toBeLessThanOrEqual(50);
+    expect(plan.cells.slice(0, 6).map((c) => c.state)).toEqual(["placed", "placed", "placed", "placed", "placed", "placed"]);
+    expect(issueCommand(match, 0, line({ x: 4, y: 4 }, far))).toEqual({ ok: true });
+    expect(walls(match).length).toBe(plan.placed);
+  });
+
   it("places nothing when the first Cell cannot take a Wall", () => {
     const match = wallReady(1000);
     const plan = planBuildingLine(getPlayerView(match, 0), "wall", { x: 4, y: 1 }, { x: 4, y: 4 });
