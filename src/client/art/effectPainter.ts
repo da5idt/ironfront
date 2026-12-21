@@ -10,6 +10,7 @@ import {
   FALL_PX,
   HEAL_FRAMES,
   HEAL_PX,
+  firesShells,
   impactBlast,
   MARK_FADE_SECONDS,
   MUZZLE_FRAMES,
@@ -36,7 +37,7 @@ import { ART_CELL_PX } from "./terrainArt";
 // picture is painted once at startup into a strip of frames; drawing one copies
 // a square of its strip, so a big fight costs a few hundred small copies.
 
-const WEAPONS: readonly Weapon[] = ["rifle", "raiderGun", "turretCannon"];
+const WEAPONS: readonly Weapon[] = ["rifle", "raiderGun", "turretCannon", "tankCannon"];
 /** The kinds that leave a wreck: read from the class, so a new Vehicle gets its wreck without a change here. */
 const VEHICLES = (Object.keys(UNIT_STATS) as UnitKind[]).filter((kind) => UNIT_STATS[kind].class === "vehicle");
 const U = ART_CELL_PX;
@@ -44,7 +45,7 @@ const U = ART_CELL_PX;
 /** How many steps a mark's fade-out takes: whole steps suit the pixel look better than a smooth fade. */
 const FADE_STEPS = 6;
 /** How much of its flight a tracer's streak covers, by weapon: the rifle's is a short dash, the cannon's a shell. */
-const STREAK_PX: Readonly<Record<Weapon, number>> = { rifle: 6, raiderGun: 8, turretCannon: 3 };
+const STREAK_PX: Readonly<Record<Weapon, number>> = { rifle: 6, raiderGun: 8, turretCannon: 3, tankCannon: 4 };
 /** How strongly the line a round has flown still shows behind it, so the eye can follow who shot whom. */
 const WAKE_ALPHA = 0.3;
 
@@ -224,10 +225,11 @@ export class EffectPainter {
     const tail = Math.max(from, flown - streak);
     const ax = e.at.x * U;
     const ay = e.at.y * U;
+    const shell = firesShells(weapon);
     // The cannon's shell trails smoke all the way back to the gun; a bullet leaves a faint bright wake.
-    art.globalAlpha = weapon === "turretCannon" ? 0.5 : WAKE_ALPHA;
-    art.fillStyle = weapon === "turretCannon" ? ART.smoke[3] : ART.fire[2];
-    for (let d = from; d < Math.min(tail, limit); d += weapon === "turretCannon" ? 2 : 1) {
+    art.globalAlpha = shell ? 0.5 : WAKE_ALPHA;
+    art.fillStyle = shell ? ART.smoke[3] : ART.fire[2];
+    for (let d = from; d < Math.min(tail, limit); d += shell ? 2 : 1) {
       art.fillRect(Math.round(ax + ux * d), Math.round(ay + uy * d), 1, 1);
     }
     art.globalAlpha = 1;
@@ -236,7 +238,7 @@ export class EffectPainter {
       art.fillStyle = nearHead ? ART.fire[3] : weapon === "rifle" ? ART.fire[2] : ART.fire[1];
       const px = Math.round(ax + ux * d);
       const py = Math.round(ay + uy * d);
-      if (weapon === "turretCannon") art.fillRect(px - 1, py - 1, 2, 2);
+      if (shell) art.fillRect(px - 1, py - 1, 2, 2);
       else art.fillRect(px, py, 1, 1);
     }
     if (weapon === "raiderGun") {

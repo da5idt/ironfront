@@ -10,6 +10,7 @@ describe("sound recipes", () => {
         "rifle",
         "raiderGun",
         "turretCannon",
+        "tankCannon",
         "impact",
         "smallExplosion",
         "largeExplosion",
@@ -96,9 +97,17 @@ describe("sound recipes", () => {
   });
 
   it("gives no gap to the sounds of a fight, which must answer every shot", () => {
-    for (const name of ["rifle", "raiderGun", "turretCannon", "impact", "commandAck"] as const) {
+    for (const name of ["rifle", "raiderGun", "turretCannon", "tankCannon", "impact", "commandAck"] as const) {
       expect(RECIPES[name].gap).toBeUndefined();
     }
+  });
+
+  it("gives the Tank's cannon a sound of its own: a harder crack than the Turret's boom, shorter, and longer than a rifle shot", () => {
+    expect(RECIPES.tankCannon).not.toEqual(RECIPES.turretCannon);
+    const highest = (name: "tankCannon" | "turretCannon") => Math.max(...RECIPES[name].layers.flatMap(frequencies));
+    expect(highest("tankCannon")).toBeGreaterThan(highest("turretCannon"));
+    expect(recipeDuration(RECIPES.tankCannon)).toBeLessThan(recipeDuration(RECIPES.turretCannon));
+    expect(recipeDuration(RECIPES.tankCannon)).toBeGreaterThan(recipeDuration(RECIPES.raiderGun));
   });
 
   it("lets a large explosion ring longer than a small one, and a cannon longer than a rifle", () => {

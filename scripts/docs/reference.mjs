@@ -28,13 +28,18 @@ const num = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 1 
 const seconds = (ticks) => `${num(ticks / TICKS_PER_SECOND)} s`;
 const cell = (text, numeric = false) => `<td${numeric ? ' class="num"' : ""}>${esc(text)}</td>`;
 const none = "–";
-/** Damage, range and damage a second for something armed; dashes for something that is not. */
+/** The classes of target a weapon's damage is multiplied for, in column order. */
+const TARGET_CLASSES = ["infantry", "vehicle", "building"];
+/** A damage multiplier in full: 0.25 must not be rounded to 0.3. */
+const times = (n) => `×${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+/** Damage, range, damage a second and the three damage multipliers for something armed; dashes for something that is not. */
 function weapon(w) {
-  if (!isArmed(w)) return [none, none, none];
-  return [num(w.damage), num(w.range), num(w.damage / (w.reloadTicks / TICKS_PER_SECOND))];
+  if (!isArmed(w)) return [none, none, none, none, none, none];
+  return [num(w.damage), num(w.range), num(w.damage / (w.reloadTicks / TICKS_PER_SECOND)), ...TARGET_CLASSES.map((target) => times(w.against[target]))];
 }
 /** What a Building adds to its Player's power: its supply with a plus, its draw with a minus, a dash for neither. */
 const power = (kind) => (powerSupply(kind) > 0 ? `+${num(powerSupply(kind))}` : powerDraw(kind) > 0 ? `-${num(powerDraw(kind))}` : none);
+const WEAPON_HEADS = `<th class="num">Damage</th><th class="num">Range</th><th class="num">Damage / s</th><th class="num">vs Infantry</th><th class="num">vs Vehicles</th><th class="num">vs Buildings</th>`;
 const trainedAt = (kind) => Object.entries(TRAINS).filter(([, kinds]) => kinds.includes(kind)).map(([b]) => BUILDING_STATS[b].name).join(", ") || none;
 const CLASS_NAMES = { infantry: "Infantry", vehicle: "Vehicle" };
 
@@ -69,7 +74,7 @@ writePage("reference.html", "Units and Buildings", "Every Unit and Building in I
 
 <h2>Units</h2>
 <div class="table-wrap"><table>
-  <thead><tr><th>Unit</th><th>Class</th><th>Trained at</th><th class="num">Credits</th><th class="num">Time</th><th class="num">Health</th><th class="num">Speed</th><th class="num">Sight</th><th class="num">Damage</th><th class="num">Range</th><th class="num">Damage / s</th><th>Notes</th></tr></thead>
+  <thead><tr><th>Unit</th><th>Class</th><th>Trained at</th><th class="num">Credits</th><th class="num">Time</th><th class="num">Health</th><th class="num">Speed</th><th class="num">Sight</th>${WEAPON_HEADS}<th>Notes</th></tr></thead>
   <tbody>
 ${unitRows}
   </tbody>
@@ -77,7 +82,7 @@ ${unitRows}
 
 <h2>Buildings</h2>
 <div class="table-wrap"><table>
-  <thead><tr><th>Building</th><th class="num">Credits</th><th class="num">Time</th><th class="num">Health</th><th class="num">Cells</th><th class="num">Sight</th><th class="num">Power</th><th class="num">Damage</th><th class="num">Range</th><th class="num">Damage / s</th><th>Notes</th></tr></thead>
+  <thead><tr><th>Building</th><th class="num">Credits</th><th class="num">Time</th><th class="num">Health</th><th class="num">Cells</th><th class="num">Sight</th><th class="num">Power</th>${WEAPON_HEADS}<th>Notes</th></tr></thead>
   <tbody>
 ${buildingRows}
   </tbody>
@@ -89,6 +94,7 @@ ${buildingRows}
   <li><b>Time</b> is how long it takes to train or build.</li>
   <li><b>Power</b> is what a Building supplies (+) or draws (-) while it stands. A Player who draws more than it supplies is short of power.</li>
   <li><b>Damage / s</b> is damage divided by the time between shots.</li>
+  <li><b>vs Infantry</b>, <b>vs Vehicles</b> and <b>vs Buildings</b> are what a shot's damage is multiplied by for what it hits: ×1 is full damage.</li>
   <li>The game runs at ${num(TICKS_PER_SECOND)} Ticks a second.</li>
 </ul>
 

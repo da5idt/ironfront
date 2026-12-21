@@ -6,7 +6,7 @@ import { FACINGS } from "./buildingArt";
 import { unitSprite } from "./spriteSheet";
 import { HARVESTER_LOADS, paintUnit, UNIT_FRAMES, UNIT_SPRITE_PX, unitFrame } from "./unitArt";
 
-const KINDS: readonly UnitKind[] = ["rifleman", "medic", "mechanic", "raider", "harvester", "troopCarrier"];
+const KINDS: readonly UnitKind[] = ["rifleman", "medic", "mechanic", "raider", "harvester", "troopCarrier", "tank"];
 
 const same = (a: PixelBuffer, b: PixelBuffer) => a.data.every((v, i) => v === b.data[i]);
 
@@ -351,6 +351,115 @@ describe("the Troop Carrier", () => {
   });
 });
 
+describe("the Tank", () => {
+  const different = (a: PixelBuffer, b: PixelBuffer): number => {
+    let n = 0;
+    for (let y = 0; y < a.height; y++) for (let x = 0; x < a.width; x++) if (pixelAt(a, x, y) !== pixelAt(b, x, y)) n++;
+    return n;
+  };
+  const still = (kind: UnitKind, owner: 0 | 1, facing: number) => unitSprite(kind, owner).frames[facing]![unitFrame(kind, null, 0)]!;
+
+  it("is clearly not a Raider, a Harvester or a Troop Carrier in either Player's colours, whichever way it faces and whatever frame they show", () => {
+    for (const owner of PLAYER_IDS) {
+      for (let facing = 0; facing < FACINGS; facing++) {
+        expect(unitSprite("tank", owner).frames[facing]).toHaveLength(2);
+        for (const tank of unitSprite("tank", owner).frames[facing]!) {
+          for (const other of ["raider", "harvester", "troopCarrier"] as const) {
+            for (const theirs of unitSprite(other, owner).frames[facing]!) {
+              // More than half a Raider's worth of pixels: a different vehicle, not a detail.
+              expect(different(tank, theirs), `Player ${owner} facing ${facing} against the ${other}`).toBeGreaterThanOrEqual(60);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("is larger than a Raider, whichever way it faces", () => {
+    for (let facing = 0; facing < FACINGS; facing++) {
+      const size = (kind: UnitKind) => solid(still(kind, 0, facing)).length;
+      expect(size("raider") * 1.3, `facing ${facing}`).toBeLessThan(size("tank"));
+    }
+  });
+
+  it("runs on tracks down both sides, with its Player's colour on the hull between them", () => {
+    const PLAYER: readonly string[] = [ART.player[1].dark, ART.player[1].mid, ART.player[1].light];
+    for (let facing = 0; facing < FACINGS; facing++) expect(count(still("tank", 1, facing), PLAYER), `facing ${facing}`).toBeGreaterThanOrEqual(30);
+    // Facing east the top and bottom rows of the hull are track, not paint.
+    const east = still("tank", 1, 0);
+    const rows = solid(east).map((p) => p.y);
+    for (const row of [Math.min(...rows) + 1, Math.max(...rows) - 1]) {
+      expect(solid(east).filter((p) => p.y === row && PLAYER.includes(p.colour))).toEqual([]);
+    }
+  });
+
+  it("stays inside its sprite with a clear pixel all round, so its outline and shadow are never cut off", () => {
+    for (const facing of unitSprite("tank", 0).frames) {
+      for (const frame of facing) {
+        for (const p of solid(frame)) expect(p.x > 0 && p.y > 0 && p.x < UNIT_SPRITE_PX - 1 && p.y < UNIT_SPRITE_PX - 1).toBe(true);
+      }
+    }
+  });
+
+  describe("turret", () => {
+    /** Where the barrel's pixels sit on average, from the sprite's middle. */
+    const lean = (buf: PixelBuffer) => centreOf(buf, [ART.steelShine]);
+
+    it("is a sprite of its own for each facing and Player, the hull's size, all different", () => {
+      for (const owner of PLAYER_IDS) {
+        const { turret } = unitSprite("tank", owner);
+        expect(turret).toHaveLength(16);
+        for (const t of turret!) expect([t.width, t.height]).toEqual([UNIT_SPRITE_PX, UNIT_SPRITE_PX]);
+        expect(new Set(turret!.map((t) => t.data.join())).size).toBe(16);
+      }
+      for (let facing = 0; facing < FACINGS; facing++) {
+        expect(same(unitSprite("tank", 0).turret![facing]!, unitSprite("tank", 1).turret![facing]!)).toBe(false);
+      }
+    });
+
+    it("is only on the Tank", () => {
+      for (const kind of KINDS) if (kind !== "tank") expect(unitSprite(kind, 0).turret, kind).toBeNull();
+    });
+
+    it("aims: its barrel points east at facing 0 and turns clockwise on screen, south at 4, west at 8, north at 12", () => {
+      const turret = unitSprite("tank", 0).turret!;
+      const at = (facing: number) => lean(turret[facing]!);
+      expect(at(0).x).toBeGreaterThan(3);
+      expect(Math.abs(at(0).y)).toBeLessThan(0.75);
+      expect(at(4).y).toBeGreaterThan(3);
+      expect(at(8).x).toBeLessThan(-3);
+      expect(at(12).y).toBeLessThan(-3);
+      // Halfway between east and south.
+      expect(at(2).x).toBeGreaterThan(2);
+      expect(at(2).y).toBeGreaterThan(2);
+    });
+
+    it("has a cannon longer than a Raider's gun, and stays inside the sprite with a clear pixel all round", () => {
+      const reach = (buf: PixelBuffer, colours: readonly string[]) =>
+        Math.max(...solid(buf).filter((p) => colours.includes(p.colour)).map((p) => p.x));
+      const turret = unitSprite("tank", 0).turret!;
+      expect(Math.max(...solid(turret[0]!).map((p) => p.x))).toBeGreaterThan(reach(still("raider", 0, 0), [ART.steelShine]));
+      for (const t of turret) {
+        for (const p of solid(t)) expect(p.x > 0 && p.y > 0 && p.x < UNIT_SPRITE_PX - 1 && p.y < UNIT_SPRITE_PX - 1).toBe(true);
+      }
+    });
+
+    it("sits on the hull: nothing but the barrel is outside the hull's own pixels", () => {
+      for (let facing = 0; facing < FACINGS; facing++) {
+        const hull = still("tank", 0, facing);
+        const turret = unitSprite("tank", 0).turret![facing]!;
+        const PLAYER: readonly string[] = [ART.player[0].dark, ART.player[0].mid, ART.player[0].light];
+        for (const p of solid(turret)) if (PLAYER.includes(p.colour)) expect(pixelAt(hull, p.x, p.y), `facing ${facing}`).not.toBeNull();
+      }
+    });
+
+    it("turns on a hull that keeps its facing: the turret's facings differ while the hull's sprite is one", () => {
+      // The hull's sprite carries no barrel of its own, so the two never disagree.
+      for (let facing = 0; facing < FACINGS; facing++) expect(count(still("tank", 0, facing), [ART.steelShine])).toBe(0);
+    });
+  });
+});
+
 describe("vehicles", () => {
   it("are long the way they face: east at 0, south at 4", () => {
     for (const kind of ["raider", "harvester", "troopCarrier"] as const) {
@@ -403,6 +512,12 @@ describe("which frame of a Unit's sprite shows", () => {
       expect(ore(1), `facing ${facing}`).toBeGreaterThan(3);
       expect(ore(2), `facing ${facing}`).toBeGreaterThan(ore(1) * 1.5);
     }
+  });
+
+  it("turns a Tank's tracks between two frames as it drives", () => {
+    expect(unitFrame("tank", null, 0)).toBe(0);
+    expect([0, 1, 2, 3].map((phase) => unitFrame("tank", phase, 0))).toEqual([0, 1, 0, 1]);
+    expect(same(unitSprite("tank", 0).frames[0]![0]!, unitSprite("tank", 0).frames[0]![1]!)).toBe(false);
   });
 
   it("turns a vehicle's wheels and tracks between two frames as it drives", () => {

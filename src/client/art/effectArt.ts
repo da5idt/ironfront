@@ -12,7 +12,12 @@ import { paintUnit, UNIT_SPRITE_PX } from "./unitArt";
 // shows is here too, with the other art constants, as it is presentation only.
 
 /** The guns in the game; each has its own flash, tracer and impact. */
-export type Weapon = "rifle" | "raiderGun" | "turretCannon";
+export type Weapon = "rifle" | "raiderGun" | "turretCannon" | "tankCannon";
+
+/** True for a gun that fires a shell, which flies as a fat round with smoke behind it, and not a bullet. */
+export function firesShells(weapon: Weapon): boolean {
+  return weapon === "turretCannon" || weapon === "tankCannon";
+}
 
 /** How long each effect plays, in seconds of game time. */
 export const EFFECT_SECONDS = {
@@ -43,7 +48,7 @@ export const MOST_AFTER_BLASTS = 6;
 export const AFTER_BLAST_GAP_SECONDS = 0.15;
 
 /** How far from the shooter's middle the flash sits, in art pixels: the end of the barrel. */
-export const MUZZLE_REACH: Readonly<Record<Weapon, number>> = { rifle: 5, raiderGun: 6, turretCannon: 10 };
+export const MUZZLE_REACH: Readonly<Record<Weapon, number>> = { rifle: 5, raiderGun: 6, turretCannon: 10, tankCannon: 9 };
 
 const { fire, smoke } = ART;
 
@@ -63,12 +68,17 @@ export const BLASTS = {
   rifleImpact: { radius: 2, frames: 3, puffs: 1, sparks: 2, salt: 13 },
   raiderGunImpact: { radius: 3, frames: 4, puffs: 2, sparks: 3, salt: 14 },
   turretCannonImpact: { radius: 5, frames: 5, puffs: 3, sparks: 5, salt: 15 },
+  // A shell made to go through armour: a tighter burst than the Turret's, with more sparks off the plate.
+  tankCannonImpact: { radius: 4, frames: 5, puffs: 2, sparks: 8, salt: 16 },
 } as const satisfies Record<string, BlastShape>;
 export type BlastName = keyof typeof BLASTS;
 
 /** Which blast a weapon's hit shows. A shot from out of sight (null) lands like a Raider's. */
 export function impactBlast(weapon: Weapon | null): BlastName {
-  return weapon === "rifle" ? "rifleImpact" : weapon === "turretCannon" ? "turretCannonImpact" : "raiderGunImpact";
+  if (weapon === "rifle") return "rifleImpact";
+  if (weapon === "turretCannon") return "turretCannonImpact";
+  if (weapon === "tankCannon") return "tankCannonImpact";
+  return "raiderGunImpact";
 }
 
 export function blastSize(shape: BlastShape): number {
@@ -133,7 +143,9 @@ export function paintBlast(name: BlastName, frame: number): PixelBuffer {
 export const MUZZLE_PX = 11;
 export const MUZZLE_FRAMES = 2;
 
-const MUZZLE_LENGTH: Readonly<Record<Weapon, number>> = { rifle: 2.4, raiderGun: 3.4, turretCannon: 4.8 };
+const MUZZLE_LENGTH: Readonly<Record<Weapon, number>> = { rifle: 2.4, raiderGun: 3.4, turretCannon: 4.8, tankCannon: 4.2 };
+/** How wide the flash is at the barrel, in art pixels. */
+const MUZZLE_WIDTH: Readonly<Record<Weapon, number>> = { rifle: 0.7, raiderGun: 1.2, turretCannon: 1.9, tankCannon: 1.6 };
 
 /** One frame of a muzzle flash pointing along one of the 16 facings: a bright tongue, then a short glow. */
 export function paintMuzzle(weapon: Weapon, facing: number, frame: number): PixelBuffer {
@@ -143,7 +155,7 @@ export function paintMuzzle(weapon: Weapon, facing: number, frame: number): Pixe
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);
   const length = MUZZLE_LENGTH[weapon] * (frame === 0 ? 1 : 0.55);
-  const width = weapon === "turretCannon" ? 1.9 : weapon === "raiderGun" ? 1.2 : 0.7;
+  const width = MUZZLE_WIDTH[weapon];
   for (let y = 0; y < MUZZLE_PX; y++) {
     for (let x = 0; x < MUZZLE_PX; x++) {
       const along = (x - mid) * dx + (y - mid) * dy;

@@ -116,7 +116,7 @@ The Building where Harvesters unload Ore for Credits.
 The Building that trains Riflemen.
 
 **Vehicle Factory**:
-The Building that trains Raiders, Harvesters, Mechanics and Troop Carriers.
+The Building that trains Raiders, Harvesters, Mechanics, Troop Carriers and Tanks.
 _Avoid_: War factory, factory
 
 **Turret**:
@@ -145,7 +145,7 @@ The class of Units that go on foot: the Rifleman, the Medic and the Mechanic. It
 _Avoid_: Foot soldiers, footmen, grunts
 
 **Vehicle**:
-The class of Units that drive: the Raider, the Harvester and the Troop Carrier.
+The class of Units that drive: the Raider, the Harvester, the Troop Carrier and the Tank.
 _Avoid_: Machine, mech, car
 
 **Rifleman**:
@@ -183,6 +183,10 @@ _Avoid_: Collector, miner, worker
 **Troop Carrier**:
 A fast armoured Vehicle with a light gun, trained at the Vehicle Factory. It carries up to five Infantry as Passengers, who Board it and get out when it Unloads.
 _Avoid_: APC, transport, personnel carrier, truck
+
+**Tank**:
+A slow, heavily armoured Vehicle with a cannon on a turret, trained at the Vehicle Factory. Its cannon does full damage to Vehicles and Buildings and a quarter to Infantry. Its turret turns to what it fires at while its hull faces the way it drives.
+_Avoid_: Heavy tank, battle tank, armour (for the Unit), panzer
 
 **Passenger**:
 An Infantry Unit inside a Troop Carrier. It is off the Map: it holds no Cell, cannot be seen, hit, Tended or given a Command, does not fire and gives no sight. It keeps its health, and still counts as a living Unit. Only its owner knows how many Passengers a Troop Carrier holds. If the Troop Carrier is destroyed with a Passenger still inside, the Passenger is lost with it.

@@ -85,6 +85,64 @@ describe("a Unit's facing", () => {
   });
 });
 
+describe("a Tank", () => {
+  it("turns its turret to its target and keeps its hull as it was; its shot is the Tank cannon's", () => {
+    const match = createMatch(openMap(30, 30), 1);
+    const tank = addTestUnit(match, 0, "tank", { x: 10, y: 15 });
+    const seen = watch(match);
+    issueCommand(match, 0, { type: "move", unitIds: [tank], target: { x: 13, y: 15 } });
+    seen.run(60);
+    expect(seen.unit(tank).moving).toBe(false);
+    // Driven east: hull and turret both point that way.
+    expect(seen.unit(tank)).toMatchObject({ facing: 0, aim: 0 });
+    // Straight above it, in range (4.5 Cells).
+    addTestUnit(match, 1, "harvester", { x: 13, y: 11 });
+    seen.events.length = 0;
+    seen.run(1);
+    expect(seen.events).toEqual([
+      { kind: "shotFired", weapon: "tankCannon", shooter: tank, from: { x: 13.5, y: 15.5 }, to: { x: 13.5, y: 11.5 }, landsInSight: true },
+    ]);
+    expect(seen.unit(tank)).toMatchObject({ facing: 0, aim: 12 });
+    // Between shots the turret stays on its target.
+    seen.run(10);
+    expect(seen.unit(tank)).toMatchObject({ facing: 0, aim: 12 });
+  });
+
+  it("brings its turret back in line with the hull, a step a Tick, once it drives on without firing", () => {
+    const match = createMatch(openMap(30, 30), 1);
+    const tank = addTestUnit(match, 0, "tank", { x: 10, y: 15 });
+    const seen = watch(match);
+    // Driven east first, so the hull faces east before anything is fired.
+    issueCommand(match, 0, { type: "move", unitIds: [tank], target: { x: 13, y: 15 } });
+    seen.run(60);
+    const target = addTestUnit(match, 1, "harvester", { x: 13, y: 11 });
+    seen.run(1);
+    expect(seen.unit(tank)).toMatchObject({ facing: 0, aim: 12 });
+    // A move is how a Unit is pulled out of a fight: it does not fire on the way.
+    issueCommand(match, 0, { type: "move", unitIds: [tank], target: { x: 22, y: 15 } });
+    seen.run(1);
+    const first = seen.unit(tank).aim;
+    seen.run(1);
+    // One step of the 16 a Tick, as a Turret's gun turns: 12 (north) round to 0 (east).
+    expect([first, seen.unit(tank).aim]).toEqual([13, 14]);
+    seen.run(10);
+    expect(seen.unit(tank)).toMatchObject({ facing: 0, aim: 0, moving: true });
+    expect(getPlayerView(match, 1).units.find((u) => u.id === target)).toBeDefined();
+  });
+});
+
+describe("a Unit with no turret", () => {
+  it("aims where it faces", () => {
+    const match = createMatch(openMap(30, 30), 1);
+    const raider = addTestUnit(match, 0, "raider", { x: 10, y: 15 });
+    addTestUnit(match, 1, "harvester", { x: 10, y: 12 });
+    const seen = watch(match);
+    expect(seen.unit(raider).aim).toBe(seen.unit(raider).facing);
+    seen.run(1);
+    expect(seen.unit(raider)).toMatchObject({ facing: 12, aim: 12 });
+  });
+});
+
 describe("a Unit that shoots", () => {
   it("faces its target at once and stays facing it between shots", () => {
     const match = createMatch(openMap(30, 30), 1);

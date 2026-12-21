@@ -29,7 +29,7 @@ import {
 } from "./art/effectArt";
 import { hash2 } from "./art/hash";
 import { ART_CELL_PX } from "./art/terrainArt";
-import { HARVESTER_LOADS, STEP_CELLS, STEP_PHASES, unitFrame } from "./art/unitArt";
+import { HARVESTER_LOADS, hasTurret, STEP_CELLS, STEP_PHASES, unitFrame } from "./art/unitArt";
 
 // The presentation module (ADR 0003): what the client shows that the
 // Simulation knows nothing about, such as which way a Unit faces and where a
@@ -69,6 +69,12 @@ export interface UnitLook {
   readonly facing: number;
   /** The facing it is turning to. */
   readonly wanted: number;
+  /**
+   * Which of the FACINGS its gun points: the way it faces, but for a kind
+   * with a turret, which turns to what it fires at while the hull keeps the
+   * way it drives, and comes back in line once it drives on without firing.
+   */
+  readonly aim: number;
   readonly moving: boolean;
   /** Cells covered since it last stood still; drives walk steps and turning wheels. */
   readonly walked: number;
@@ -228,6 +234,7 @@ const UNIT_WEAPON: Readonly<Record<UnitKind, Weapon | null>> = {
   harvester: null,
   // A light gun on a Vehicle's mount: it shares the Raider's flash and sound rather than getting a third small-arms look.
   troopCarrier: "raiderGun",
+  tank: "tankCannon",
 };
 
 export interface Presented {
@@ -276,7 +283,8 @@ function unitLook(prev: UnitLook | undefined, u: UnitView, aim: Vec | undefined)
   const was = prev?.facing ?? firstFacing(u.id);
   let facing: number;
   let wanted: number;
-  if (aim) {
+  const turret = hasTurret(u.kind);
+  if (aim && !turret) {
     // A shot leaves along the barrel, so the Unit is already round when it shows.
     wanted = facingToward(aim.x - u.x, aim.y - u.y);
     facing = wanted;
@@ -287,7 +295,13 @@ function unitLook(prev: UnitLook | undefined, u: UnitView, aim: Vec | undefined)
   const walked = moving ? (prev?.walked ?? 0) + step : 0;
   const load = loadOf(u);
   const phase = moving ? Math.floor(walked / STEP_CELLS) % STEP_PHASES : null;
-  return { kind: u.kind, owner: u.owner, x: u.x, y: u.y, hp: u.hp, facing, wanted, moving, walked, load, frame: unitFrame(u.kind, phase, load) };
+  let gun = facing;
+  if (turret) {
+    // A shot leaves along the barrel, so the turret is already round when it shows. Standing, it stays on its last target.
+    if (aim) gun = facingToward(aim.x - u.x, aim.y - u.y);
+    else if (prev) gun = moving ? turned(prev.aim, facing, TURRET_TURN_PER_TICK) : prev.aim;
+  }
+  return { kind: u.kind, owner: u.owner, x: u.x, y: u.y, hp: u.hp, facing, wanted, aim: gun, moving, walked, load, frame: unitFrame(u.kind, phase, load) };
 }
 
 const samePlace = (ax: number, ay: number, bx: number, by: number) => Math.abs(ax - bx) < 1e-6 && Math.abs(ay - by) < 1e-6;

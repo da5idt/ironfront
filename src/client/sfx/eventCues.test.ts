@@ -20,6 +20,7 @@ describe("sounds for presentation events", () => {
     expect(soundsForEvent(shot("rifle", false))).toEqual([{ name: "rifle", at: from }]);
     expect(soundsForEvent(shot("raiderGun", false))).toEqual([{ name: "raiderGun", at: from }]);
     expect(soundsForEvent(shot("turretCannon", false))).toEqual([{ name: "turretCannon", at: from }]);
+    expect(soundsForEvent(shot("tankCannon", false))).toEqual([{ name: "tankCannon", at: from }]);
   });
 
   it("plays the impact too, where the shot lands, when the Player can see that Cell", () => {
