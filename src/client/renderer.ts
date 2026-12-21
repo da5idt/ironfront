@@ -23,6 +23,7 @@ import {
   PANEL_BG,
   PANEL_EDGE,
 } from "./palette";
+import { drawPowerReadout } from "./powerReadoutPainter";
 import { buildingRise, effectInSight, type Presentation, turretFacing } from "./presentation";
 import { drawRallyPoint } from "./selectedBuildingPainter";
 import type { Selection } from "./selection";
@@ -30,6 +31,8 @@ import type { MixerSettings } from "./sfx/mixer";
 import { drawAlertBanner } from "./sfx/alertBannerPainter";
 import { drawSoundStrip } from "./sfx/soundStripPainter";
 import { trainerOf } from "./trainPanel";
+import { drawSellButton, drawSellHeading } from "./sellPanelPainter";
+import { sellableOf } from "./sidePanel";
 import { drawTrainPanel } from "./trainPanelPainter";
 import { passengerMarks, UNIT_BRACKET_PX, unitMarkerBoxes } from "./unitMarkers";
 
@@ -133,9 +136,13 @@ export class Renderer {
 
     this.drawPanel(layout.panel);
     this.minimap.draw(ctx, view, layout.minimap, cam, mapView, alpha);
+    drawPowerReadout(ctx, view.power, layout.power);
     const trainer = trainerOf(view.buildings, overlay.selectedBuilding);
+    const sellable = sellableOf(view, overlay.selectedBuilding);
     if (trainer) drawTrainPanel(ctx, view.credits, trainer, layout.buttons, (kind) => this.units.icon(kind, view.playerId));
+    else if (sellable) drawSellHeading(ctx, sellable, layout.buttons);
     else drawBuildPanel(ctx, view, layout.buttons, overlay.placing, (kind) => this.buildings.icon(kind, view.playerId));
+    if (sellable) drawSellButton(ctx, sellable, layout.buttons);
     drawSoundStrip(ctx, overlay.sound, layout.soundStrip);
     if (overlay.alert) drawAlertBanner(ctx, overlay.alert, mapView);
     if (overlay.help) drawHelpScreen(ctx, overlay.help, screen);

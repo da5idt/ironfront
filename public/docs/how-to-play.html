@@ -29,7 +29,7 @@
   <li>Build a <b>Barracks</b> first (<kbd>X</kbd>), select it and train Riflemen.</li>
   <li>Add a <b>Turret</b> or two (<kbd>V</kbd>) on the side of your base that faces the river.</li>
   <li>Grow your income. A second <b>Refinery</b> (<kbd>Z</kbd>) comes with a free Harvester, and Ore is your only income.</li>
-  <li>Save for a <b>Vehicle Factory</b> (<kbd>C</kbd>) for Raiders, more Harvesters and Troop Carriers.</li>
+  <li>Save for a <b>Vehicle Factory</b> (<kbd>C</kbd>) for Raiders, more Harvesters, Troop Carriers and Tanks.</li>
   <li>Expect the first attack about four and a half minutes in. Each attack after that is bigger.</li>
 </ol>
 
@@ -49,11 +49,15 @@
   <tbody>
     <tr><td>Refinery</td><td><kbd>Z</kbd></td><td class="num" data-stat="refinery.cost">1,200</td><td>Where Harvesters unload Ore for Credits. Each one comes with a free Harvester.</td></tr>
     <tr><td>Barracks</td><td><kbd>X</kbd></td><td class="num" data-stat="barracks.cost">400</td><td>Trains Riflemen.</td></tr>
-    <tr><td>Vehicle Factory</td><td><kbd>C</kbd></td><td class="num" data-stat="vehicleFactory.cost">1,500</td><td>Trains Raiders, Harvesters, Mechanics and Troop Carriers.</td></tr>
+    <tr><td>Vehicle Factory</td><td><kbd>C</kbd></td><td class="num" data-stat="vehicleFactory.cost">1,500</td><td>Trains Raiders, Harvesters, Mechanics, Troop Carriers and Tanks.</td></tr>
     <tr><td>Turret</td><td><kbd>V</kbd></td><td class="num" data-stat="turret.cost">500</td><td>Defends by itself: it attacks enemy Units in range.</td></tr>
     <tr><td>Hospital</td><td><kbd>B</kbd></td><td class="num" data-stat="hospital.cost">800</td><td>Trains Medics.</td></tr>
+    <tr><td>Power Plant</td><td><kbd>N</kbd></td><td class="num" data-stat="powerPlant.cost">600</td><td>Supplies <span data-stat="supply.powerPlant">100</span> power.</td></tr>
   </tbody>
 </table></div>
+
+<h3>Power</h3>
+<p>Your HQ supplies <span data-stat="supply.hq">50</span> power and each Power Plant <span data-stat="supply.powerPlant">100</span>. A Refinery draws <span data-stat="draw.refinery">30</span>, a Barracks <span data-stat="draw.barracks">20</span>, a Vehicle Factory <span data-stat="draw.vehicleFactory">40</span>, a Turret <span data-stat="draw.turret">20</span> and a Hospital <span data-stat="draw.hospital">20</span>. The power line under the minimap shows what you draw against what you supply, and each build button shows what its Building would add. The line turns red and says "short" when you draw more than you supply; build another Power Plant to put that right. A damaged Power Plant supplies as much as a whole one, and a destroyed one supplies nothing. You cannot see the other Player's power.</p>
 
 <h3>Units</h3>
 <div class="table-wrap"><table>
@@ -65,6 +69,7 @@
     <tr><td>Raider</td><td>Vehicle Factory</td><td class="num" data-stat="raider.cost">300</td><td>A fast armed Vehicle.</td></tr>
     <tr><td>Harvester</td><td>Vehicle Factory</td><td class="num" data-stat="harvester.cost">700</td><td>Digs Ore and carries it to a Refinery.</td></tr>
     <tr><td>Troop Carrier</td><td>Vehicle Factory</td><td class="num" data-stat="troopCarrier.cost">600</td><td>Carries five Infantry and has a light gun.</td></tr>
+    <tr><td>Tank</td><td>Vehicle Factory</td><td class="num" data-stat="tank.cost">900</td><td>A slow, heavily armoured Vehicle. Its cannon does full damage to Vehicles and Buildings and a quarter to Infantry.</td></tr>
   </tbody>
 </table></div>
 
@@ -75,7 +80,7 @@
     <tr><td>Left-click a Unit</td><td>Select it. Hold <kbd>Shift</kbd> to add to or take from the selection.</td></tr>
     <tr><td>Drag a box</td><td>Select every Unit of yours inside it.</td></tr>
     <tr><td>Double-click a Unit</td><td>Select your Units of the same kind that are in view.</td></tr>
-    <tr><td>Left-click a Building of yours</td><td>Select it, to train Units or set its rally point.</td></tr>
+    <tr><td>Left-click a Building of yours</td><td>Select it, to train Units, set its rally point or sell it.</td></tr>
     <tr><td>Right-click the ground</td><td>Move the selected Units there.</td></tr>
     <tr><td>Right-click an enemy</td><td>Attack it.</td></tr>
     <tr><td>Right-click Ore</td><td>Send the selected Harvesters to harvest it.</td></tr>
@@ -91,12 +96,13 @@
 <div class="table-wrap"><table>
   <thead><tr><th>Key</th><th>What it does</th></tr></thead>
   <tbody>
-    <tr><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> <kbd>B</kbd></td><td>Press the side panel's buttons, top to bottom.</td></tr>
+    <tr><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> <kbd>B</kbd> <kbd>N</kbd></td><td>Press the side panel's buttons, top to bottom.</td></tr>
     <tr><td><kbd>1</kbd> to <kbd>9</kbd></td><td>Select a Control Group.</td></tr>
     <tr><td><kbd>Shift</kbd> + <kbd>1</kbd> to <kbd>9</kbd></td><td>Save the selected Units as that Control Group.</td></tr>
     <tr><td><kbd>A</kbd>, then left-click</td><td>Attack-move: the Units go there and stop to fight any enemy that comes into range on the way.</td></tr>
     <tr><td><kbd>S</kbd></td><td>Stop the selected Units.</td></tr>
     <tr><td><kbd>U</kbd></td><td>Unload the selected Troop Carriers.</td></tr>
+    <tr><td><kbd>Delete</kbd> or <kbd>Backspace</kbd></td><td>Sell the selected Building: it is gone at once and half its cost comes back. Units still queued in it are refunded in full. The HQ cannot be sold. The side panel's Sell button does the same.</td></tr>
     <tr><td>Arrow keys</td><td>Scroll the Map.</td></tr>
     <tr><td><kbd>+</kbd> and <kbd>-</kbd></td><td>Zoom in and out, in three steps.</td></tr>
     <tr><td><kbd>H</kbd></td><td>Open or close the help screen, which lists these keys in the game. The Match stands still while it is open.</td></tr>

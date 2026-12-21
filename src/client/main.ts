@@ -75,6 +75,7 @@ import { listenerFor } from "./sfx/hearing";
 import { channelGain, storageOrNull } from "./sfx/mixer";
 import { createSfx } from "./sfx/sfx";
 import { soundStripAction } from "./sfx/soundStrip";
+import { sellKeyCommand } from "./sellPanel";
 import { type ButtonTarget, creditsShortPress, sidePanelPress } from "./sidePanel";
 
 // Wires the browser to the Simulation: a fixed-Tick clock, the camera, input
@@ -212,6 +213,11 @@ window.addEventListener("keydown", (e) => {
       if (command && issue(command).ok) sfx.play("commandAck");
       return;
     }
+    case "sell": {
+      const command = sellKeyCommand(view, selection.size, selectedBuilding);
+      if (command) sell(command);
+      return;
+    }
     case "muteAll":
       // Works under the Paused screen too: silencing the game is never blocked.
       sfx.apply({ type: "muteAll" });
@@ -326,8 +332,24 @@ function pressSidePanel(target: ButtonTarget, button: "left" | "right"): void {
     placing = action.kind;
     return;
   }
+  if (action.command.type === "sell") {
+    sell(action.command);
+    return;
+  }
   issue(action.command);
   // Show the new state at once rather than on the next Tick.
+  view = getPlayerView(match, HUMAN);
+}
+
+/**
+ * Gives a Sell Command, from the button or the key. The Building is gone on
+ * the Command, so the selection lets go of it at once and the panel is the
+ * build menu again; its dust and sound come with the next Tick's view, like
+ * every sound of the Match.
+ */
+function sell(command: Command): void {
+  if (!issue(command).ok) return;
+  selectedBuilding = null;
   view = getPlayerView(match, HUMAN);
 }
 

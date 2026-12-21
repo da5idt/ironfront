@@ -53,6 +53,12 @@ export function drawHelpScreen(ctx: CanvasRenderingContext2D, help: HelpScreen, 
       ctx.fillText(row.does, r.x + section.keysWidth, y, Math.max(0, r.width - section.keysWidth - INSET));
     });
   }
+  ctx.fillStyle = HELP_DOES;
+  ctx.font = `${help.fontPx}px system-ui, sans-serif`;
+  for (const note of help.notes) {
+    // Squeezed to the panel's width rather than run off it in a narrow window.
+    ctx.fillText(note.text, note.rect.x + INSET, note.rect.y + note.rect.height / 2, Math.max(0, note.rect.width - INSET * 2));
+  }
   ctx.textAlign = "start";
   ctx.textBaseline = "alphabetic";
 }

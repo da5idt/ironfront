@@ -42,12 +42,13 @@ export const IDLE_FRAMES: Readonly<Record<BuildingKind, number>> = {
   vehicleFactory: 32,
   turret: 8,
   hospital: 16,
+  powerPlant: 16,
 };
 export const DAMAGE_FRAMES = 16;
 
 const C = ART.concrete;
 const K = C[0];
-const { glass, windowLight, lamp, khaki, sandbag, tank, hazard, ore, fire, smoke, ward, aid } = ART;
+const { glass, windowLight, lamp, khaki, sandbag, tank, hazard, ore, fire, smoke, ward, aid, charge } = ART;
 
 /** The legend every template shares; D, T and L are the owner's colours. */
 function legendFor(colours: Ramp): Legend {
@@ -513,6 +514,79 @@ const paintHospital: Painter = (b, t, f) => {
   b.rect(10, 22, 4, 1, C[5]);
 };
 
+/** The arc's path across the generator's window in each of its four positions: one pixel row per column, from the top of the glass. */
+const ARCS = [
+  [1, 0, 1, 2, 1, 2],
+  [2, 1, 0, 1, 2, 1],
+  [1, 2, 1, 0, 1, 0],
+  [0, 1, 2, 1, 0, 1],
+] as const;
+
+/** One cooling stack seen from above: a lit rim round a dark mouth, banded in the owner's colour, breathing a wisp of steam. */
+function coolingStack(b: Brush, t: Ramp, cx: number, cy: number, puff: number): void {
+  b.disc(cx, cy, 4.3, K);
+  for (let y = cy - 3; y <= cy + 3; y++) {
+    for (let x = cx - 3; x <= cx + 3; x++) {
+      const d = Math.hypot(x - cx, y - cy);
+      if (d > 3.3) continue;
+      b.px(x, y, d <= 1.6 ? C[1] : x + y < cx + cy ? C[6] : x + y > cx + cy + 1 ? C[3] : C[5]);
+    }
+  }
+  b.rect(cx - 2, cy + 3, 5, 1, t.mid);
+  b.px(cx - 2, cy + 3, t.light);
+  b.px(cx + 2, cy + 3, t.dark);
+  // The wisp drifts up and to the right as it thins, then starts again in the mouth.
+  b.px(cx + (puff >> 2), cy - (puff >> 1), smoke[3], 230 - puff * 24);
+}
+
+/**
+ * Power Plant: a low generator hall trimmed in the owner's colour, with a
+ * glass window in its roof where the charge arcs, two cooling stacks at its
+ * side that breathe steam, and a front wall with a switch panel whose lights run.
+ */
+const paintPowerPlant: Painter = (b, t, f) => {
+  slab(b, 24, 24, 47);
+
+  // Generator hall roof.
+  b.box(1, 2, 13, 14, C[4], C[6], C[3], K);
+  b.rect(2, 3, 11, 1, t.mid);
+  b.rect(2, 3, 1, 12, t.light);
+  b.rect(12, 4, 1, 11, t.dark);
+  // The window over the generator: the one mark that says what this Building is for.
+  b.rect(3, 5, 8, 7, K);
+  b.rect(4, 6, 6, 5, glass.dark);
+  b.rect(4, 7, 1, 3, C[5]);
+  b.rect(9, 7, 1, 3, C[5]);
+  const arc = ARCS[Math.floor(f / 2) % 4]!;
+  for (const [i, dy] of arc.entries()) b.px(4 + i, 7 + dy, i % 2 ? charge.arc : charge.glow);
+  // Vents behind the window, and a mast lamp.
+  for (const x of [4, 6, 8]) b.rect(x, 13, 1, 1, C[2]);
+  b.px(11, 13, Math.floor(f / 4) % 2 ? lamp.amberOn : lamp.amberOff);
+
+  // Cooling stacks, out of step with each other.
+  coolingStack(b, t, 18, 5, f % 8);
+  coolingStack(b, t, 18, 12, (f + 4) % 8);
+  // The pipe that joins them to the hall.
+  b.rect(13, 8, 3, 2, K);
+  b.rect(13, 8, 3, 1, C[6]);
+
+  // Front wall.
+  b.rect(1, 15, 22, 8, K);
+  b.rect(2, 16, 20, 6, C[3]);
+  b.rect(2, 16, 20, 1, t.mid);
+  b.rect(2, 17, 20, 1, C[2]);
+  litWindow(b, 3, 18);
+  litWindow(b, 6, 18, Math.floor(f / 8) % 2 === 0);
+  b.rect(10, 18, 3, 4, K);
+  b.px(11, 20, lamp.flood);
+  // The switch panel: a hazard edge and three lights that run left to right.
+  b.box(14, 18, 8, 4, C[2], C[4], C[1], K);
+  for (let x = 15; x < 21; x++) b.px(x, 18, (x >> 1) & 1 ? hazard.yellow : hazard.black);
+  const lit = Math.floor(f / 2) % 4;
+  for (let i = 0; i < 3; i++) b.px(16 + i * 2, 20, i === lit ? lamp.amberOn : lamp.amberOff);
+  b.rect(2, 21, 7, 1, t.dark);
+};
+
 const PAINTERS: Readonly<Record<BuildingKind, Painter>> = {
   hq: paintHq,
   refinery: paintRefinery,
@@ -520,6 +594,7 @@ const PAINTERS: Readonly<Record<BuildingKind, Painter>> = {
   vehicleFactory: paintVehicleFactory,
   turret: paintTurret,
   hospital: paintHospital,
+  powerPlant: paintPowerPlant,
 };
 
 /** The Turret's gun, a domed head and a barrel, facing one of the 16 ways. */
@@ -575,6 +650,7 @@ const DAMAGE: Readonly<Record<BuildingKind, DamageSpots>> = {
   vehicleFactory: { fires: [[12, 10], [29, 15]], cracks: [[5, 5, 10, 9], [14, 16, 20, 19], [27, 12, 31, 17]] },
   turret: { fires: [[3, 3]], cracks: [[7, 2, 9, 4]] },
   hospital: { fires: [[9, 12], [18, 7]], cracks: [[3, 4, 6, 7], [15, 9, 19, 13]] },
+  powerPlant: { fires: [[7, 10], [18, 9]], cracks: [[3, 5, 6, 8], [14, 16, 19, 20]] },
 };
 
 /**

@@ -20,6 +20,7 @@ describe("sounds for presentation events", () => {
     expect(soundsForEvent(shot("rifle", false))).toEqual([{ name: "rifle", at: from }]);
     expect(soundsForEvent(shot("raiderGun", false))).toEqual([{ name: "raiderGun", at: from }]);
     expect(soundsForEvent(shot("turretCannon", false))).toEqual([{ name: "turretCannon", at: from }]);
+    expect(soundsForEvent(shot("tankCannon", false))).toEqual([{ name: "tankCannon", at: from }]);
   });
 
   it("plays the impact too, where the shot lands, when the Player can see that Cell", () => {
@@ -114,5 +115,18 @@ describe("the alert a presentation event raises", () => {
       { kind: "buildingPlaced", building: "barracks", owner: 0, at },
     ];
     for (const event of quiet) expect(alertForEvent(event, 0)).toBeNull();
+  });
+});
+
+describe("a Building sold", () => {
+  const sold = { kind: "buildingSold", building: "barracks", owner: 0, at: { x: 11, y: 11 } } as const;
+
+  it("makes the sell sound where it stood", () => {
+    expect(soundsForEvent(sold)).toEqual([{ name: "sell", at: { x: 11, y: 11 } }]);
+  });
+
+  it("raises no alert: the person sold it and knows", () => {
+    expect(alertForEvent(sold, 0)).toBeNull();
+    expect(alertForEvent(sold, 1)).toBeNull();
   });
 });

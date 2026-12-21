@@ -3,6 +3,7 @@ import { BUILDING_STATS, type BuildingView, type ProductionView, TRAINING, type 
 import { creditsShortPress, type SidePanelView, sidePanelPress } from "./sidePanel";
 import { buildButtons } from "./buildPanel";
 import { keyAction } from "./keys";
+import { sellButton } from "./sellPanel";
 import { trainButtons } from "./trainPanel";
 
 const AREA = { x: 0, y: 230, width: 220, height: 500 };
@@ -23,10 +24,11 @@ const BUILDINGS = [
   building(2, "barracks", idle),
   building(3, "vehicleFactory", idle),
   building(4, "hospital", idle),
+  building(5, "turret", null),
 ];
 
 function panelView(credits: number, production: ProductionView | null = null): SidePanelView {
-  return { credits, production, buildings: BUILDINGS };
+  return { playerId: 0, credits, production, buildings: BUILDINGS };
 }
 
 describe("pressing a side panel button by key", () => {
@@ -36,6 +38,25 @@ describe("pressing a side panel button by key", () => {
       return action?.type === "command" && action.command.type === "startBuilding" ? action.command.kind : null;
     });
     expect(kinds).toEqual(["refinery", "barracks", "vehicleFactory", "turret"]);
+  });
+
+  it("the sixth menu key (N) starts a Power Plant, and puts a finished one on the cursor", () => {
+    const n = { code: "KeyN", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
+    const action = keyAction(n);
+    expect(action).toEqual({ type: "menuButton", index: 5 });
+    expect(sidePanelPress(panelView(10_000), null, AREA, { index: 5 }, "left")).toEqual({
+      type: "command",
+      command: { type: "startBuilding", kind: "powerPlant" },
+    });
+    const ready = panelView(0, { kind: "powerPlant", progress: 1, ready: true });
+    expect(sidePanelPress(ready, null, AREA, { index: 5 }, "left")).toEqual({ type: "place", kind: "powerPlant" });
+    // A click on the sixth button does the same as the key.
+    const rect = buildButtons(AREA)[5]!.rect;
+    expect(sidePanelPress(panelView(10_000), null, AREA, { point: { x: rect.x + 3, y: rect.y + 3 } }, "left")).toEqual({
+      type: "command",
+      command: { type: "startBuilding", kind: "powerPlant" },
+    });
+    expect(creditsShortPress(panelView(BUILDING_STATS.powerPlant.cost - 1), null, AREA, { index: 5 }, "left")).toBe(true);
   });
 
   it("puts a ready Building on the cursor, like a left-click on its button", () => {
@@ -70,7 +91,7 @@ describe("pressing a side panel button by key", () => {
     });
   });
 
-  it("with a Vehicle Factory selected, trains a Raider on the first key, a Harvester on the second and a Troop Carrier on its last button", () => {
+  it("with a Vehicle Factory selected, trains a Raider on the first key, a Harvester on the second, a Troop Carrier on the fourth and a Tank on its last button, the fifth (B)", () => {
     const view = panelView(10_000);
     expect(sidePanelPress(view, 3, AREA, { index: 0 }, "left")).toEqual({
       type: "command",
@@ -80,10 +101,16 @@ describe("pressing a side panel button by key", () => {
       type: "command",
       command: { type: "train", buildingId: 3, kind: "harvester" },
     });
-    const last = TRAINS.vehicleFactory!.length - 1;
-    expect(sidePanelPress(view, 3, AREA, { index: last }, "left")).toEqual({
+    expect(sidePanelPress(view, 3, AREA, { index: 3 }, "left")).toEqual({
       type: "command",
       command: { type: "train", buildingId: 3, kind: "troopCarrier" },
+    });
+    const last = TRAINS.vehicleFactory!.length - 1;
+    const b = { code: "KeyB", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
+    expect(keyAction(b)).toEqual({ type: "menuButton", index: last });
+    expect(sidePanelPress(view, 3, AREA, { index: last }, "left")).toEqual({
+      type: "command",
+      command: { type: "train", buildingId: 3, kind: "tank" },
     });
     // No button past the last: the next key does nothing.
     expect(sidePanelPress(view, 3, AREA, { index: last + 1 }, "left")).toBeNull();
@@ -185,5 +212,45 @@ describe("a press refused for want of Credits", () => {
   it("is not a press where there is no button", () => {
     expect(creditsShortPress(panelView(0), null, AREA, { point: { x: 20, y: AREA.y + 5 } }, "left")).toBe(false);
     expect(creditsShortPress(panelView(0), 2, AREA, { index: 3 }, "left")).toBe(false);
+  });
+});
+
+describe("the Sell button in the side panel", () => {
+  const middle = (r: { x: number; y: number; width: number; height: number }) => ({
+    point: { x: r.x + r.width / 2, y: r.y + r.height / 2 },
+  });
+
+  it("sells the selected Building on a left-click, whatever the Credits", () => {
+    const sell = { type: "command", command: { type: "sell", buildingId: 3 } };
+    expect(sidePanelPress(panelView(0), 3, AREA, middle(sellButton(AREA, "vehicleFactory")), "left")).toEqual(sell);
+  });
+
+  it("does nothing on a right-click, and no menu key reaches it", () => {
+    const at = middle(sellButton(AREA, "barracks"));
+    expect(sidePanelPress(panelView(10_000), 2, AREA, at, "right")).toBeNull();
+    // The Barracks has one train button; the next place down is the Sell button's.
+    expect(sidePanelPress(panelView(10_000), 2, AREA, { index: 1 }, "left")).toBeNull();
+    expect(creditsShortPress(panelView(0), 2, AREA, at, "left")).toBe(false);
+  });
+
+  it("is the only button with a Building selected that trains nothing: the build menu is away", () => {
+    const view = panelView(10_000);
+    expect(sidePanelPress(view, 5, AREA, middle(sellButton(AREA, "turret")), "left")).toEqual({
+      type: "command",
+      command: { type: "sell", buildingId: 5 },
+    });
+    for (const index of [0, 1, 2, 3, 4]) expect(sidePanelPress(view, 5, AREA, { index }, "left")).toBeNull();
+    const second = buildButtons(AREA)[1]!.rect;
+    expect(sidePanelPress(view, 5, AREA, middle(second), "left")).toBeNull();
+    expect(creditsShortPress(panelView(0), 5, AREA, { index: 1 }, "left")).toBe(false);
+  });
+
+  it("is not there with the HQ selected, which shows the build menu as with nothing selected", () => {
+    const view = panelView(10_000);
+    expect(sidePanelPress(view, 1, AREA, { index: 1 }, "left")).toEqual(sidePanelPress(view, null, AREA, { index: 1 }, "left"));
+    expect(sidePanelPress(view, 1, AREA, middle(buildButtons(AREA)[0]!.rect), "left")).toEqual({
+      type: "command",
+      command: { type: "startBuilding", kind: "refinery" },
+    });
   });
 });

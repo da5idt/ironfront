@@ -10,7 +10,15 @@ export interface WeaponStats {
   readonly damage: number;
   readonly range: number;
   readonly reloadTicks: number;
+  /** What its damage is multiplied by for what the shot hits: 1 is full damage. */
+  readonly against: DamageMultipliers;
 }
+
+/** A weapon's damage multiplier for each class of target. */
+export type DamageMultipliers = Readonly<Record<TendTargetClass, number>>;
+
+/** Full damage to everything: what every weapon had before weapons told their targets apart. */
+const EVEN: DamageMultipliers = { infantry: 1, vehicle: 1, building: 1 };
 
 /**
  * Whether these numbers make a weapon at all. An unarmed Unit or Building has
@@ -52,6 +60,7 @@ export const UNIT_STATS: Readonly<Record<UnitKind, UnitStats>> = {
     maxHp: 50,
     speed: 1.5,
     damage: 6,
+    against: EVEN,
     range: 3.5,
     reloadTicks: 15,
     sight: 5,
@@ -64,6 +73,7 @@ export const UNIT_STATS: Readonly<Record<UnitKind, UnitStats>> = {
     maxHp: 40,
     speed: 1.5,
     damage: 0,
+    against: EVEN,
     range: 0,
     reloadTicks: 0,
     sight: 5,
@@ -76,6 +86,7 @@ export const UNIT_STATS: Readonly<Record<UnitKind, UnitStats>> = {
     maxHp: 50,
     speed: 1.5,
     damage: 0,
+    against: EVEN,
     range: 0,
     reloadTicks: 0,
     sight: 5,
@@ -88,6 +99,7 @@ export const UNIT_STATS: Readonly<Record<UnitKind, UnitStats>> = {
     maxHp: 120,
     speed: 4,
     damage: 10,
+    against: EVEN,
     range: 4,
     reloadTicks: 12,
     sight: 6,
@@ -100,6 +112,7 @@ export const UNIT_STATS: Readonly<Record<UnitKind, UnitStats>> = {
     maxHp: 300,
     speed: 2,
     damage: 0,
+    against: EVEN,
     range: 0,
     reloadTicks: 0,
     sight: 3,
@@ -113,9 +126,24 @@ export const UNIT_STATS: Readonly<Record<UnitKind, UnitStats>> = {
     speed: 3.5,
     // A light gun: it is there to answer Infantry, and is no match for a Raider.
     damage: 5,
+    against: EVEN,
     range: 4,
     reloadTicks: 12,
     sight: 6,
+  },
+  tank: {
+    name: "Tank",
+    class: "vehicle",
+    cost: 900,
+    trainTicks: 14 * TICKS_PER_SECOND,
+    maxHp: 400,
+    speed: 2,
+    // A cannon: made for armour and walls, and wasted on a figure on foot.
+    damage: 30,
+    against: { infantry: 0.25, vehicle: 1, building: 1 },
+    range: 4.5,
+    reloadTicks: 1.5 * TICKS_PER_SECOND,
+    sight: 5,
   },
 };
 
@@ -129,6 +157,7 @@ export const BUILDING_STATS: Readonly<Record<BuildingKind, BuildingStats>> = {
     height: 3,
     sight: 6,
     damage: 0,
+    against: EVEN,
     range: 0,
     reloadTicks: 0,
   },
@@ -141,6 +170,7 @@ export const BUILDING_STATS: Readonly<Record<BuildingKind, BuildingStats>> = {
     height: 2,
     sight: 4,
     damage: 0,
+    against: EVEN,
     range: 0,
     reloadTicks: 0,
   },
@@ -153,6 +183,7 @@ export const BUILDING_STATS: Readonly<Record<BuildingKind, BuildingStats>> = {
     height: 2,
     sight: 4,
     damage: 0,
+    against: EVEN,
     range: 0,
     reloadTicks: 0,
   },
@@ -165,6 +196,7 @@ export const BUILDING_STATS: Readonly<Record<BuildingKind, BuildingStats>> = {
     height: 3,
     sight: 4,
     damage: 0,
+    against: EVEN,
     range: 0,
     reloadTicks: 0,
   },
@@ -177,6 +209,7 @@ export const BUILDING_STATS: Readonly<Record<BuildingKind, BuildingStats>> = {
     height: 1,
     sight: 6,
     damage: 15,
+    against: EVEN,
     range: 5.5,
     reloadTicks: 20,
   },
@@ -189,10 +222,48 @@ export const BUILDING_STATS: Readonly<Record<BuildingKind, BuildingStats>> = {
     height: 2,
     sight: 4,
     damage: 0,
+    against: EVEN,
+    range: 0,
+    reloadTicks: 0,
+  },
+  powerPlant: {
+    name: "Power Plant",
+    cost: 600,
+    buildTicks: 12 * TICKS_PER_SECOND,
+    maxHp: 500,
+    width: 2,
+    height: 2,
+    sight: 4,
+    damage: 0,
+    against: EVEN,
     range: 0,
     reloadTicks: 0,
   },
 };
+
+/**
+ * Power, by Building kind: what one supplies while it stands and what one
+ * draws. A kind in neither list does neither. A Building's health changes
+ * nothing here.
+ */
+export const POWER: {
+  readonly supply: Readonly<Partial<Record<BuildingKind, number>>>;
+  readonly draw: Readonly<Partial<Record<BuildingKind, number>>>;
+} = {
+  // Enough from the HQ alone for the first Refinery and a Barracks, so the opening needs no Power Plant.
+  supply: { hq: 50, powerPlant: 100 },
+  draw: { refinery: 30, barracks: 20, vehicleFactory: 40, turret: 20, hospital: 20 },
+};
+
+/** Power a Building of that kind supplies; 0 for a kind that supplies none. Every rule that asks goes through here. */
+export function powerSupply(kind: BuildingKind): number {
+  return POWER.supply[kind] ?? 0;
+}
+
+/** Power a Building of that kind draws; 0 for a kind that draws none. */
+export function powerDraw(kind: BuildingKind): number {
+  return POWER.draw[kind] ?? 0;
+}
 
 /** Health a second a Unit restores in what it Tends, by what the target is; 0 where it cannot help. */
 export type TendRates = Readonly<Record<TendTargetClass, number>>;
@@ -286,6 +357,11 @@ export function isInfantry(kind: UnitKind): boolean {
 export const PLACEMENT = {
   /** Most empty Cells allowed between a new Building and the nearest own Building. */
   maxGap: 3,
+} as const;
+
+export const SELL = {
+  /** The share of a Building's cost that comes back as Credits when it is sold; the sum is rounded down. */
+  refundShare: 0.5,
 } as const;
 
 export const MOVEMENT = {

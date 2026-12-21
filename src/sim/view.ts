@@ -7,7 +7,8 @@ import {
   type Visibility,
   visibilityAt,
 } from "./fog";
-import { cellIndex, type MatchState, type PassengerEvent, type UnitState } from "./state";
+import { cellIndex, type MatchState, type PassengerEvent, type Sale, type UnitState } from "./state";
+import { type PowerView, powerView } from "./power";
 import { type TrainingView, trainingView } from "./training";
 import { BUILDING_STATS, UNIT_STATS } from "./tuning";
 import type { BuildingKind, EntityId, PlayerId, Terrain, UnitKind } from "./types";
@@ -124,8 +125,21 @@ export interface PlayerView {
    * what it sees walk in or out, and never who is still inside.
    */
   readonly passengerEvents: readonly PassengerEventView[];
+  /**
+   * Buildings sold during the last Tick, or by a Command just before it, for
+   * drawing and sound, under Fog of War: the Player's own always, the other
+   * Player's only where a Cell it stood on is Visible now. A sold Building is
+   * out of `buildings` like a destroyed one (or stays there as remembered,
+   * when it was sold out of sight); being listed here is what tells the two apart.
+   */
+  readonly sales: readonly SaleView[];
   /** What this Player's HQ is building, or null when it is free. */
   readonly production: ProductionView | null;
+  /**
+   * This Player's own power, summed over its Buildings standing now. Nothing
+   * in a view says what the other Player supplies or draws.
+   */
+  readonly power: PowerView;
 }
 
 /** One shot, from shooter to target, in Cell units. */
@@ -152,6 +166,9 @@ export interface TendView {
 
 /** One Unit getting into or out of a Troop Carrier, as the Match notes it: nothing in it needs hiding once the event may be seen. */
 export type PassengerEventView = PassengerEvent;
+
+/** One Building sold, as the Match notes it: nothing in it needs hiding once the sale may be seen. */
+export type SaleView = Sale;
 
 function buildingView(b: BuildingSighting, remembered: boolean, training: TrainingView | null = null): BuildingView {
   return {
@@ -207,6 +224,13 @@ function visiblePassengerEvents(m: MatchState, playerId: PlayerId, fog: PlayerFo
     .map((e) => ({ ...e }));
 }
 
+/** The sales a Player may see; the rule is on PlayerView.sales. */
+function visibleSales(m: MatchState, playerId: PlayerId, fog: PlayerFog): SaleView[] {
+  return m.sales
+    .filter((s) => s.owner === playerId || isFootprintVisible(m, fog, s))
+    .map((s) => ({ ...s }));
+}
+
 export function buildPlayerView(m: MatchState, playerId: PlayerId): PlayerView {
   const fog = m.fog[playerId];
   const units: UnitView[] = [];
@@ -252,6 +276,8 @@ export function buildPlayerView(m: MatchState, playerId: PlayerId): PlayerView {
     shots: visibleShots(m, fog),
     tends: visibleTends(m, playerId, fog),
     passengerEvents: visiblePassengerEvents(m, playerId, fog),
+    sales: visibleSales(m, playerId, fog),
     production: productionView(m, playerId),
+    power: powerView(m, playerId),
   };
 }

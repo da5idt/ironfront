@@ -53,6 +53,8 @@ export const ART = {
   ward: { dark: "#98a2a6", mid: "#ccd4d7", light: "#edf1f2" },
   /** The Hospital's plus sign. A green of its own, so it never reads as either Player's colour or as fire. */
   aid: { mark: "#2fae7c", shade: "#1e7656", glow: "#aef5d0", core: "#f6fffa" },
+  /** The Power Plant's live charge. A violet of its own, so it never reads as either Player's colour, as glass or as fire. */
+  charge: { glow: "#9a7cf0", arc: "#e6dcff" },
   /** A Mechanic's hard hat. Brighter and yellower than Ore, and neither Player's colour. */
   hardHat: { dark: "#a87c14", mid: "#e8b820", light: "#f8e078" },
   /** A Mechanic's oil-dark overalls. */

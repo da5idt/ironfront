@@ -6,7 +6,7 @@ import type { PixelBuffer } from "./pixelBuffer";
 import { pixelAt } from "./pixelBuffer";
 import { buildingSprite, damageSprite, loopFrame, TURRET_GUN_PX } from "./spriteSheet";
 
-const KINDS: readonly BuildingKind[] = ["hq", "refinery", "barracks", "vehicleFactory", "turret", "hospital"];
+const KINDS: readonly BuildingKind[] = ["hq", "refinery", "barracks", "vehicleFactory", "turret", "hospital", "powerPlant"];
 
 /** Footprints in Cells times the 12 art pixels a Cell takes. */
 const SIZES: Record<BuildingKind, [number, number]> = {
@@ -16,6 +16,7 @@ const SIZES: Record<BuildingKind, [number, number]> = {
   vehicleFactory: [36, 36],
   turret: [12, 12],
   hospital: [24, 24],
+  powerPlant: [24, 24],
 };
 
 const same = (a: PixelBuffer, b: PixelBuffer) =>
@@ -100,8 +101,8 @@ describe("Building sprites", () => {
     expect(damageSprite("refinery")).toBe(damageSprite("refinery"));
   });
 
-  it("move while idle: the frames of an HQ, Refinery, Vehicle Factory, Barracks and Hospital are not all alike", () => {
-    for (const kind of ["hq", "refinery", "vehicleFactory", "barracks", "hospital"] as const) {
+  it("move while idle: the frames of every Building but the Turret are not all alike", () => {
+    for (const kind of KINDS.filter((k) => k !== "turret")) {
       const { frames } = buildingSprite(kind, 0);
       expect(frames.length, kind).toBeGreaterThanOrEqual(4);
       expect(new Set(frames.map((f) => f.data.join())).size, kind).toBeGreaterThanOrEqual(4);
@@ -109,7 +110,7 @@ describe("Building sprites", () => {
   });
 
   it("show lit windows", () => {
-    for (const kind of ["hq", "refinery", "vehicleFactory", "barracks", "hospital"] as const) {
+    for (const kind of KINDS.filter((k) => k !== "turret")) {
       expect(count(buildingSprite(kind, 0).frames[0]!, [ART.windowLight.mid, ART.windowLight.light]), kind).toBeGreaterThan(0);
     }
   });
@@ -124,6 +125,26 @@ describe("Building sprites", () => {
     for (const kind of KINDS) {
       if (kind !== "hospital") expect(count(buildingSprite(kind, 0).frames[0]!, [ART.aid.mark]), kind).toBe(0);
     }
+  });
+});
+
+describe("the Power Plant's sprite", () => {
+  it("shows the charge it makes: a bright arc in the generator's own colour, on no other Building", () => {
+    expect([ART.player[0].light, ART.player[1].light, ART.glass.light, ART.weldSpark]).not.toContain(ART.charge.arc);
+    for (const owner of PLAYER_IDS) {
+      for (const frame of buildingSprite("powerPlant", owner).frames) {
+        expect(count(frame, [ART.charge.arc, ART.charge.glow]), `Player ${owner}`).toBeGreaterThanOrEqual(4);
+      }
+    }
+    for (const kind of KINDS) {
+      if (kind !== "powerPlant") expect(count(buildingSprite(kind, 0).frames[0]!, [ART.charge.arc, ART.charge.glow]), kind).toBe(0);
+    }
+  });
+
+  it("has a damaged look of its own size, with fire inside the Building's own pixels", () => {
+    const { frames, rise } = damageSprite("powerPlant");
+    expect(frames.length).toBeGreaterThanOrEqual(4);
+    for (const f of frames) expect([f.width >= 24, f.height]).toEqual([true, 24 + rise]);
   });
 });
 

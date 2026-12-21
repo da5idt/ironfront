@@ -49,6 +49,7 @@ export const SOUND_NAMES = [
   "rifle",
   "raiderGun",
   "turretCannon",
+  "tankCannon",
   "impact",
   "smallExplosion",
   "largeExplosion",
@@ -63,6 +64,7 @@ export const SOUND_NAMES = [
   "unload",
   "heal",
   "repair",
+  "sell",
 ] as const;
 export type SoundName = (typeof SOUND_NAMES)[number];
 
@@ -92,6 +94,15 @@ export const RECIPES: Record<SoundName, Recipe> = {
       { kind: "tone", wave: "sine", start: 0, duration: 0.32, gain: 0.6, from: 120, to: 38 },
       { kind: "noise", filter: "lowpass", start: 0, duration: 0.4, gain: 0.6, from: 1800, to: 140 },
       { kind: "noise", filter: "highpass", start: 0, duration: 0.03, gain: 0.25, from: 3000, to: 2000 },
+    ],
+  },
+  // A hard crack and a short, tight thump: a high-speed gun on a hull, where the Turret's is a boom that rolls on.
+  tankCannon: {
+    cap: 2,
+    layers: [
+      { kind: "noise", filter: "highpass", start: 0, duration: 0.04, gain: 0.4, from: 4200, to: 2400 },
+      { kind: "tone", wave: "triangle", start: 0, duration: 0.2, gain: 0.55, from: 190, to: 52 },
+      { kind: "noise", filter: "bandpass", q: 0.9, start: 0.01, duration: 0.26, gain: 0.5, from: 1500, to: 260 },
     ],
   },
   // A small bright tick where a shot lands.
@@ -210,6 +221,15 @@ export const RECIPES: Record<SoundName, Recipe> = {
       { kind: "noise", filter: "bandpass", q: 4, start: 0, duration: 0.03, gain: 0.2, from: 3400, to: 2400 },
       { kind: "tone", wave: "triangle", start: 0.12, duration: 0.09, gain: 0.22, from: 1180, to: 1100 },
       { kind: "noise", filter: "bandpass", q: 4, start: 0.12, duration: 0.03, gain: 0.16, from: 3000, to: 2000 },
+    ],
+  },
+  // A Building sold: it comes down with a soft rush of dust, then two bright notes going up as the Credits come in.
+  sell: {
+    cap: 2,
+    layers: [
+      { kind: "noise", filter: "lowpass", start: 0, duration: 0.3, gain: 0.3, from: 1400, to: 260, attack: 0.02 },
+      { kind: "tone", wave: "triangle", start: 0.14, duration: 0.1, gain: 0.24, from: 990, to: 990 },
+      { kind: "tone", wave: "triangle", start: 0.24, duration: 0.18, gain: 0.26, from: 1320, to: 1320 },
     ],
   },
 };

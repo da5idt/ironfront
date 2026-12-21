@@ -25,7 +25,7 @@ One fixed step of game time. The Match advances only in whole Ticks, at a fixed 
 _Avoid_: Frame, turn, update
 
 **Command**:
-An order a Player gives, such as move, attack, Attack-move, Tend, Board, Unload, harvest, build or train. The person playing and the Computer Opponent give the same Commands.
+An order a Player gives, such as move, attack, Attack-move, Tend, Board, Unload, harvest, build, train or Sell. The person playing and the Computer Opponent give the same Commands.
 _Avoid_: Action, input, order
 
 **Attack-move**:
@@ -35,6 +35,10 @@ _Avoid_: Aggressive move, a-move, assault
 **Tend**:
 A Command that sends support Units to one of the Player's own Units or Buildings to restore its health. Each Unit that can help the target walks until it is beside it and works until it is at full health, is gone, has moved too far off, or a new Command arrives. A Unit that cannot help that target ignores the Command, and a Tend on a target already at full health is rejected. An idle support Unit Tends the nearest target it can help by itself, but only one that is standing still, so it does not trail a marching group.
 _Avoid_: Assist, support (as a Command), treat, fix
+
+**Sell**:
+A Command that gives up one of the Player's own Buildings for half its cost in Credits, rounded down (tuning: `SELL.refundShare`), whatever its health. The Building is gone on the Command, with no countdown and no way back: its Cells are free, and Units still queued in it are refunded in full. The HQ cannot be sold. A sold Building is not a destroyed one: it leaves no rubble and raises no alert, though a Player whose last Building is sold has lost the Match all the same.
+_Avoid_: Scrap, salvage, demolish, recycle, refund (the Credits that come back are the refund; the Command is Sell)
 
 **Seek radius**:
 How far an idle support Unit looks, every so often, for a target to Tend by itself: an own Unit or Building below full health that it can help and that is standing still. To a Building it is measured from the nearest point of the footprint.
@@ -116,7 +120,7 @@ The Building where Harvesters unload Ore for Credits.
 The Building that trains Riflemen.
 
 **Vehicle Factory**:
-The Building that trains Raiders, Harvesters, Mechanics and Troop Carriers.
+The Building that trains Raiders, Harvesters, Mechanics, Troop Carriers and Tanks.
 _Avoid_: War factory, factory
 
 **Turret**:
@@ -126,6 +130,14 @@ _Avoid_: Tower, defense
 **Hospital**:
 A Building the HQ builds, for the care of hurt Units. It trains Medics.
 _Avoid_: Infirmary, clinic, med bay, field hospital
+
+**Power Plant**:
+A Building the HQ builds that supplies Power. It trains nothing and is unarmed.
+_Avoid_: Generator, reactor, power station
+
+**Power**:
+What a Player's Buildings need to work. Each Building kind either **supplies** Power (the HQ a little, a Power Plant a lot), **draws** it, or does neither (tuning: `POWER`). A Player's **supply** and **draw** are the sums over its Buildings standing at that moment, never stored, and a Building's health changes neither. A Player is **short of power** while its draw is more than its supply; level is not short. A Player's view carries its own supply and draw and nothing of the other Player's.
+_Avoid_: Energy, electricity, low power, brownout, capacity (for supply), load or usage (for draw)
 
 ## Units
 
@@ -137,7 +149,7 @@ The class of Units that go on foot: the Rifleman, the Medic and the Mechanic. It
 _Avoid_: Foot soldiers, footmen, grunts
 
 **Vehicle**:
-The class of Units that drive: the Raider, the Harvester and the Troop Carrier.
+The class of Units that drive: the Raider, the Harvester, the Troop Carrier and the Tank.
 _Avoid_: Machine, mech, car
 
 **Rifleman**:
@@ -175,6 +187,10 @@ _Avoid_: Collector, miner, worker
 **Troop Carrier**:
 A fast armoured Vehicle with a light gun, trained at the Vehicle Factory. It carries up to five Infantry as Passengers, who Board it and get out when it Unloads.
 _Avoid_: APC, transport, personnel carrier, truck
+
+**Tank**:
+A slow, heavily armoured Vehicle with a cannon on a turret, trained at the Vehicle Factory. Its cannon does full damage to Vehicles and Buildings and a quarter to Infantry. Its turret turns to what it fires at while its hull faces the way it drives.
+_Avoid_: Heavy tank, battle tank, armour (for the Unit), panzer
 
 **Passenger**:
 An Infantry Unit inside a Troop Carrier. It is off the Map: it holds no Cell, cannot be seen, hit, Tended or given a Command, does not fire and gives no sight. It keeps its health, and still counts as a living Unit. Only its owner knows how many Passengers a Troop Carrier holds. If the Troop Carrier is destroyed with a Passenger still inside, the Passenger is lost with it.

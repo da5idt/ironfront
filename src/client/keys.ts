@@ -18,6 +18,8 @@ export type KeyAction =
   | { readonly type: "stop" }
   /** Unloads the selected Troop Carriers. */
   | { readonly type: "unload" }
+  /** Sells the selected Building; see sellPanel.ts for when there is one to sell. */
+  | { readonly type: "sell" }
   /** One zoom step: 1 in, -1 out. */
   | { readonly type: "zoom"; readonly steps: 1 | -1 }
   | { readonly type: "togglePause" }
@@ -51,6 +53,7 @@ const KEYS: Readonly<Record<string, KeyAction>> = {
   KeyC: { type: "menuButton", index: 2 },
   KeyV: { type: "menuButton", index: 3 },
   KeyB: { type: "menuButton", index: 4 },
+  KeyN: { type: "menuButton", index: 5 },
   // "+" is Shift with this key on most layouts; the plain key zooms as well, so no Shift is needed.
   Equal: { type: "zoom", steps: 1 },
   NumpadAdd: { type: "zoom", steps: 1 },
@@ -59,6 +62,9 @@ const KEYS: Readonly<Record<string, KeyAction>> = {
   KeyA: { type: "attackMove" },
   KeyS: { type: "stop" },
   KeyU: { type: "unload" },
+  Delete: { type: "sell" },
+  // The key marked delete on a Mac laptop.
+  Backspace: { type: "sell" },
   KeyP: { type: "togglePause" },
   Escape: { type: "back" },
   KeyM: { type: "muteAll" },

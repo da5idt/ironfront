@@ -28,9 +28,14 @@ describe("menu keys", () => {
     ]);
   });
 
-  it("are shown as their letters on the first five buttons only", () => {
-    expect([0, 1, 2, 3, 4].map(menuKeyLabel)).toEqual(["Z", "X", "C", "V", "B"]);
-    expect(menuKeyLabel(5)).toBeNull();
+  it("are shown as their letters on the buttons a key reaches, and on no button past them", () => {
+    expect([0, 1, 2, 3, 4, 5].map(menuKeyLabel)).toEqual(["Z", "X", "C", "V", "B", "N"]);
+    expect(menuKeyLabel(ALL_KEY_CODES.filter((code) => keyAction(press(code))?.type === "menuButton").length)).toBeNull();
+  });
+
+  it("N presses the sixth button, the Power Plant's in the HQ's menu", () => {
+    expect(keyAction(press("KeyN"))).toEqual({ type: "menuButton", index: 5 });
+    expect(HQ_BUILDS[5]).toBe("powerPlant");
   });
 
   it("reach every button of the longest menu, the HQ's", () => {
@@ -87,6 +92,14 @@ describe("Command keys", () => {
   it("U Unloads the selected Troop Carriers, and does nothing under a screen", () => {
     expect(keyAction(press("KeyU"))).toEqual({ type: "unload" });
     expect(worksUnderScreen({ type: "unload" })).toBe(false);
+  });
+
+  it("Delete and Backspace sell the selected Building, and do nothing under a screen or the help screen", () => {
+    expect(keyAction(press("Delete"))).toEqual({ type: "sell" });
+    // The key marked delete on a Mac laptop.
+    expect(keyAction(press("Backspace"))).toEqual({ type: "sell" });
+    expect(worksUnderScreen({ type: "sell" })).toBe(false);
+    expect(worksUnderHelp({ type: "sell" })).toBe(false);
   });
 
   it("U is left to the browser with Ctrl, Cmd or Alt, where Ctrl+U shows the page's source", () => {

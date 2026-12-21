@@ -25,8 +25,8 @@ const GROUP_KEYS = `${FIRST_GROUP} to ${LAST_GROUP}`;
 
 export const KEY_HELP: readonly KeyHelp[] = [
   {
-    codes: ["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB"],
-    keys: "Z X C V B",
+    codes: ["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN"],
+    keys: "Z X C V B N",
     does: "Press the side panel's buttons, top to bottom.",
   },
   { codes: GROUP_CODES, keys: GROUP_KEYS, does: "Select a Control Group. Twice quickly: look at it." },
@@ -34,6 +34,7 @@ export const KEY_HELP: readonly KeyHelp[] = [
   { codes: ["KeyA"], keys: "A, then left-click", does: "Attack-move there, fighting enemies on the way." },
   { codes: ["KeyS"], keys: "S", does: "Stop the selected Units." },
   { codes: ["KeyU"], keys: "U", does: "Unload the selected Troop Carriers." },
+  { codes: ["Delete", "Backspace"], keys: "Delete or Backspace", does: "Sell the selected Building for half its cost." },
   { codes: ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], keys: "Arrow keys", does: "Scroll the Map." },
   { codes: ["Equal", "NumpadAdd", "Minus", "NumpadSubtract"], keys: "+ and -", does: "Zoom in and out." },
   { codes: ["KeyP"], keys: "P", does: "Pause." },
@@ -46,7 +47,7 @@ const MOUSE_HELP: readonly HelpLine[] = [
   { keys: "Left-click your Unit", does: "Select it. Shift adds or takes away." },
   { keys: "Drag a box", does: "Select your Units inside it." },
   { keys: "Double-click your Unit", does: "Select your Units of that kind on screen." },
-  { keys: "Left-click your Building", does: "Select it, to train Units there." },
+  { keys: "Left-click your Building", does: "Select it, to train Units there or sell it." },
   { keys: "Right-click the ground", does: "Move the selected Units there." },
   { keys: "The same, with a Building selected", does: "Set its rally point there." },
   { keys: "Right-click an enemy", does: "Attack it." },
@@ -66,6 +67,14 @@ export const HELP_SECTIONS: readonly {
 }[] = [
   { heading: "Keys", keysShare: 0.32, rows: KEY_HELP },
   { heading: "Mouse", keysShare: 0.5, rows: MOUSE_HELP },
+];
+
+/**
+ * Rules worth a line that no key or click stands for, shown under the lists,
+ * one line each. Kept short: a line is squeezed to the panel's width.
+ */
+export const HELP_NOTES: readonly string[] = [
+  "Power: the HQ and each Power Plant supply it, and most other Buildings draw it. The side panel shows draw / supply.",
 ];
 
 /** Shown where the person will look for it: under Paused, and over the Map as play starts. */
@@ -92,6 +101,8 @@ export interface HelpScreen {
     readonly keysWidth: number;
     readonly rows: readonly (HelpLine & { readonly rect: Rect })[];
   }[];
+  /** The notes under the lists, each on a line as wide as the panel's inside. */
+  readonly notes: readonly { readonly text: string; readonly rect: Rect }[];
 }
 
 /** The least room left between the panel and the screen's edges. */
@@ -102,6 +113,8 @@ const HEADING_HEIGHT = 28;
 const COLUMN_GAP = 32;
 /** Between one list and the next when they are stacked. */
 const STACK_GAP = 10;
+/** Between the lists and the notes under them. */
+const NOTES_GAP = 8;
 const MAX_WIDTH = 1180;
 /** A panel narrower than this stacks the two lists: side by side, their lines would not fit their words. */
 const SIDE_BY_SIDE_FROM = 820;
@@ -123,9 +136,12 @@ export function helpScreen(screen: Size): HelpScreen {
   const sideBySide = width >= SIDE_BY_SIDE_FROM;
   const columns = sideBySide ? HELP_SECTIONS.length : 1;
   const lengths = HELP_SECTIONS.map((section) => section.rows.length);
-  const rowsDown = sideBySide ? Math.max(...lengths) : lengths.reduce((sum, n) => sum + n, 0);
+  const listRows = sideBySide ? Math.max(...lengths) : lengths.reduce((sum, n) => sum + n, 0);
+  // A note is a line like any other, so it shrinks with them on a short window.
+  const rowsDown = listRows + HELP_NOTES.length;
   const stacked = sideBySide ? 1 : HELP_SECTIONS.length;
-  const fixed = PAD * 2 + TITLE_HEIGHT + stacked * HEADING_HEIGHT + (stacked - 1) * STACK_GAP;
+  const notesGap = HELP_NOTES.length > 0 ? NOTES_GAP : 0;
+  const fixed = PAD * 2 + TITLE_HEIGHT + stacked * HEADING_HEIGHT + (stacked - 1) * STACK_GAP + notesGap;
   const fits = Math.floor((screen.height - MARGIN * 2 - fixed) / rowsDown);
   const rowHeight = Math.max(LEAST_ROW_HEIGHT, Math.min(MOST_ROW_HEIGHT, fits));
   const height = fixed + rowsDown * rowHeight;
@@ -153,6 +169,11 @@ export function helpScreen(screen: Size): HelpScreen {
       })),
     };
   });
+  const notesTop = top + stacked * HEADING_HEIGHT + (stacked - 1) * STACK_GAP + listRows * rowHeight + notesGap;
+  const notes = HELP_NOTES.map((text, i) => ({
+    text,
+    rect: { x: panel.x + PAD, y: notesTop + i * rowHeight, width: Math.max(0, width - PAD * 2), height: rowHeight },
+  }));
   return {
     title: "Help",
     closeHint: `${HELP_KEY_LABEL}, Esc or a click closes this`,
@@ -161,5 +182,6 @@ export function helpScreen(screen: Size): HelpScreen {
     rowHeight,
     fontPx: Math.min(MOST_FONT_PX, rowHeight - ROW_LEADING),
     sections,
+    notes,
   };
 }

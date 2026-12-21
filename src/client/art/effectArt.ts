@@ -12,7 +12,12 @@ import { paintUnit, UNIT_SPRITE_PX } from "./unitArt";
 // shows is here too, with the other art constants, as it is presentation only.
 
 /** The guns in the game; each has its own flash, tracer and impact. */
-export type Weapon = "rifle" | "raiderGun" | "turretCannon";
+export type Weapon = "rifle" | "raiderGun" | "turretCannon" | "tankCannon";
+
+/** True for a gun that fires a shell, which flies as a fat round with smoke behind it, and not a bullet. */
+export function firesShells(weapon: Weapon): boolean {
+  return weapon === "turretCannon" || weapon === "tankCannon";
+}
 
 /** How long each effect plays, in seconds of game time. */
 export const EFFECT_SECONDS = {
@@ -25,6 +30,8 @@ export const EFFECT_SECONDS = {
   // One round of each; while the work goes on, the next round starts as this one ends.
   heal: 0.6,
   repair: 0.45,
+  // One puff for each Cell a sold Building stood on.
+  sold: 0.7,
 } as const;
 export type EffectKind = keyof typeof EFFECT_SECONDS;
 
@@ -43,7 +50,7 @@ export const MOST_AFTER_BLASTS = 6;
 export const AFTER_BLAST_GAP_SECONDS = 0.15;
 
 /** How far from the shooter's middle the flash sits, in art pixels: the end of the barrel. */
-export const MUZZLE_REACH: Readonly<Record<Weapon, number>> = { rifle: 5, raiderGun: 6, turretCannon: 10 };
+export const MUZZLE_REACH: Readonly<Record<Weapon, number>> = { rifle: 5, raiderGun: 6, turretCannon: 10, tankCannon: 9 };
 
 const { fire, smoke } = ART;
 
@@ -63,12 +70,17 @@ export const BLASTS = {
   rifleImpact: { radius: 2, frames: 3, puffs: 1, sparks: 2, salt: 13 },
   raiderGunImpact: { radius: 3, frames: 4, puffs: 2, sparks: 3, salt: 14 },
   turretCannonImpact: { radius: 5, frames: 5, puffs: 3, sparks: 5, salt: 15 },
+  // A shell made to go through armour: a tighter burst than the Turret's, with more sparks off the plate.
+  tankCannonImpact: { radius: 4, frames: 5, puffs: 2, sparks: 8, salt: 16 },
 } as const satisfies Record<string, BlastShape>;
 export type BlastName = keyof typeof BLASTS;
 
 /** Which blast a weapon's hit shows. A shot from out of sight (null) lands like a Raider's. */
 export function impactBlast(weapon: Weapon | null): BlastName {
-  return weapon === "rifle" ? "rifleImpact" : weapon === "turretCannon" ? "turretCannonImpact" : "raiderGunImpact";
+  if (weapon === "rifle") return "rifleImpact";
+  if (weapon === "turretCannon") return "turretCannonImpact";
+  if (weapon === "tankCannon") return "tankCannonImpact";
+  return "raiderGunImpact";
 }
 
 export function blastSize(shape: BlastShape): number {
@@ -133,7 +145,9 @@ export function paintBlast(name: BlastName, frame: number): PixelBuffer {
 export const MUZZLE_PX = 11;
 export const MUZZLE_FRAMES = 2;
 
-const MUZZLE_LENGTH: Readonly<Record<Weapon, number>> = { rifle: 2.4, raiderGun: 3.4, turretCannon: 4.8 };
+const MUZZLE_LENGTH: Readonly<Record<Weapon, number>> = { rifle: 2.4, raiderGun: 3.4, turretCannon: 4.8, tankCannon: 4.2 };
+/** How wide the flash is at the barrel, in art pixels. */
+const MUZZLE_WIDTH: Readonly<Record<Weapon, number>> = { rifle: 0.7, raiderGun: 1.2, turretCannon: 1.9, tankCannon: 1.6 };
 
 /** One frame of a muzzle flash pointing along one of the 16 facings: a bright tongue, then a short glow. */
 export function paintMuzzle(weapon: Weapon, facing: number, frame: number): PixelBuffer {
@@ -143,7 +157,7 @@ export function paintMuzzle(weapon: Weapon, facing: number, frame: number): Pixe
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);
   const length = MUZZLE_LENGTH[weapon] * (frame === 0 ? 1 : 0.55);
-  const width = weapon === "turretCannon" ? 1.9 : weapon === "raiderGun" ? 1.2 : 0.7;
+  const width = MUZZLE_WIDTH[weapon];
   for (let y = 0; y < MUZZLE_PX; y++) {
     for (let x = 0; x < MUZZLE_PX; x++) {
       const along = (x - mid) * dx + (y - mid) * dy;
@@ -338,6 +352,50 @@ export function paintRepair(frame: number): PixelBuffer {
     setPixel(buf, mid, mid, ART.weldSpark);
   } else if (frame === 2) {
     setPixel(buf, mid, mid, fire[3]);
+  }
+  return buf;
+}
+
+/** Side of the sold effect's square sprite: a Cell and a little, so the puffs of neighbouring Cells run together. */
+export const SOLD_PX = 14;
+export const SOLD_FRAMES = 6;
+const SOLD_SALT = 73;
+/** The glints of Credits in one puff: where each starts across the sprite, and how far up from its foot. */
+const SOLD_GLINTS = [
+  { x: 4, up: 3 },
+  { x: 9, up: 5 },
+] as const;
+/** How far a glint rises over the effect, in art pixels. */
+const SOLD_RISE_PX = 6;
+
+/**
+ * One frame of a Building being sold, for one Cell of its footprint: a low
+ * puff of dust that spreads and settles where the Building was taken down,
+ * with glints of Credits rising out of it. No fire in it, so a sale never
+ * looks like a Building destroyed.
+ */
+export function paintSold(frame: number): PixelBuffer {
+  const buf = createPixelBuffer(SOLD_PX, SOLD_PX);
+  const mid = (SOLD_PX - 1) / 2;
+  const t = frame / (SOLD_FRAMES - 1);
+  // Out quickly, then it only thins.
+  const reach = (SOLD_PX / 2) * (0.7 + 0.3 * Math.sqrt(t));
+  for (let y = 0; y < SOLD_PX; y++) {
+    for (let x = 0; x < SOLD_PX; x++) {
+      // A little flatter than it is wide: dust billowing along the ground.
+      const depth = 1 - Math.hypot(x - mid, (y - mid - 1) * 1.2) / reach;
+      if (depth <= 0) continue;
+      // Whole at first, then it thins pixel by pixel, fastest at its edge.
+      if (hash2(x, y, SOLD_SALT) < t * 1.2 - 0.1 - depth * 0.45) continue;
+      const shade = depth + (hash2(x, y, SOLD_SALT + 1 + frame) - 0.5) * 0.3;
+      setPixel(buf, x, y, shade > 0.5 ? smoke[3] : shade > 0.22 ? smoke[2] : ART.packedEarth[2]);
+    }
+  }
+  for (const glint of SOLD_GLINTS) {
+    const y = Math.round(SOLD_PX - 1 - glint.up - t * SOLD_RISE_PX);
+    setPixel(buf, glint.x, y, ART.ore.light);
+    // The trail under it while it is young.
+    if (t < 0.8) setPixel(buf, glint.x, y + 1, ART.ore.mid);
   }
   return buf;
 }

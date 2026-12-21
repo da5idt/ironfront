@@ -2,8 +2,8 @@ import { HQ_BUILDS, TRAINS } from "../sim";
 import type { Size } from "./camera";
 
 // Screen layout shared by the renderer and input: a side panel on the left,
-// with the minimap at the top, the build/train buttons below it and the sound
-// strip at the bottom, and the Map view filling the rest. The Map view does not start at x 0, so screen
+// with the minimap at the top, the power line under it, the build/train buttons
+// below that and the sound strip at the bottom, and the Map view filling the rest. The Map view does not start at x 0, so screen
 // points go through toMapView before any camera maths.
 
 export const PANEL_WIDTH = 220;
@@ -20,6 +20,8 @@ export const PANEL_EDGE_SCROLL_PX = 4;
 export const SOUND_STRIP_HEIGHT = 128;
 /** The strip cut down to its mute-all button, for a window too short for all of it. */
 export const SOUND_STRIP_COMPACT_HEIGHT = 34;
+/** Room under the minimap for the power line: one line of text beside a small bar. */
+export const POWER_READOUT_HEIGHT = 22;
 /** Room above a menu's buttons for its heading. */
 export const BUTTONS_HEADER = 20;
 /** The gap between buttons squeezed for room: enough to tell them apart. */
@@ -28,11 +30,12 @@ export const TIGHT_BUTTON_GAP = 4;
 export const LEAST_BUTTON_HEIGHT = 42;
 /**
  * The most buttons a menu has, read off what the HQ builds and what each
- * Building trains, so a longer menu makes room for itself. Every menu's
- * buttons are sized as if it had this many, so they do not change size from
- * menu to menu.
+ * Building trains, so a longer menu makes room for itself. A selected
+ * Building's menu ends with its Sell button, which counts as one more. Every
+ * menu's buttons are sized as if it had this many, so they do not change size
+ * from menu to menu.
  */
-export const MENU_SLOTS = Math.max(HQ_BUILDS.length, ...Object.values(TRAINS).map((kinds) => kinds.length));
+export const MENU_SLOTS = Math.max(HQ_BUILDS.length, ...Object.values(TRAINS).map((kinds) => kinds.length + 1));
 
 /**
  * The least room a menu of `buttons` buttons can use: its heading, and the
@@ -56,7 +59,9 @@ export interface Layout {
   readonly panel: Rect;
   /** Square minimap at the top of the panel. */
   readonly minimap: Rect;
-  /** Space for buttons, below the minimap and above the sound strip. */
+  /** The power line, between the minimap and the buttons, whichever menu shows. */
+  readonly power: Rect;
+  /** Space for buttons, below the power line and above the sound strip. */
   readonly buttons: Rect;
   /** The sound settings, at the bottom of the panel: all of them, only mute-all, or (height 0) nothing, as the window's height allows. */
   readonly soundStrip: Rect;
@@ -67,7 +72,8 @@ export function computeLayout(screen: Size): Layout {
   const panel = { x: 0, y: 0, width: panelWidth, height: screen.height };
   const side = Math.max(0, panelWidth - MINIMAP_MARGIN * 2);
   const minimap = { x: panel.x + MINIMAP_MARGIN, y: MINIMAP_MARGIN, width: side, height: side };
-  const buttonsTop = minimap.y + minimap.height + MINIMAP_MARGIN;
+  const power = { x: minimap.x, y: minimap.y + minimap.height + MINIMAP_MARGIN, width: side, height: POWER_READOUT_HEIGHT };
+  const buttonsTop = power.y + power.height;
   // On a window too short for everything the sound strip gives way first, as its M key works without it:
   // down to its mute-all button, then to nothing. Only after that do the buttons go below their least size.
   const below = Math.max(0, screen.height - buttonsTop);
@@ -80,6 +86,7 @@ export function computeLayout(screen: Size): Layout {
     mapView: { x: panelWidth, y: 0, width: screen.width - panelWidth, height: screen.height },
     panel,
     minimap,
+    power,
     buttons: { x: panel.x, y: buttonsTop, width: panelWidth, height: stripTop - buttonsTop },
     soundStrip: { x: panel.x, y: stripTop, width: panelWidth, height: stripHeight },
   };

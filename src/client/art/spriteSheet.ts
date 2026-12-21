@@ -11,7 +11,7 @@ import {
 } from "./buildingArt";
 import type { PixelBuffer } from "./pixelBuffer";
 import { silhouette } from "./spriteTemplate";
-import { paintUnit, UNIT_FRAMES } from "./unitArt";
+import { hasTurret, paintTankTurret, paintUnit, UNIT_FRAMES } from "./unitArt";
 
 // The sprite sheet (ADR 0003): every sprite as plain pixel buffers, painted
 // the first time it is asked for and kept, so nothing is painted per frame.
@@ -47,6 +47,11 @@ export interface UnitSprite {
   readonly frames: readonly (readonly PixelBuffer[])[];
   /** The same frames as the Unit looks below DAMAGED_BELOW of its health. */
   readonly damaged: readonly (readonly PixelBuffer[])[];
+  /**
+   * Tank only: its turret for each of the FACINGS, UNIT_SPRITE_PX square, to
+   * lay over the hull middle on middle. Null for a kind with no turret.
+   */
+  readonly turret: readonly PixelBuffer[] | null;
 }
 
 const buildings = new Map<string, BuildingSprite>();
@@ -76,7 +81,8 @@ export function unitSprite(kind: UnitKind, owner: PlayerId): UnitSprite {
       Array.from({ length: FACINGS }, (_, facing) =>
         Array.from({ length: UNIT_FRAMES[kind] }, (_, frame) => paintUnit(kind, owner, facing, frame, damaged)),
       );
-    sprite = { frames: sheet(false), damaged: sheet(true) };
+    const turret = hasTurret(kind) ? Array.from({ length: FACINGS }, (_, facing) => paintTankTurret(owner, facing)) : null;
+    sprite = { frames: sheet(false), damaged: sheet(true), turret };
     units.set(key, sprite);
   }
   return sprite;
