@@ -38,6 +38,25 @@ describe("pressing a side panel button by key", () => {
     expect(kinds).toEqual(["refinery", "barracks", "vehicleFactory", "turret"]);
   });
 
+  it("the sixth menu key (N) starts a Power Plant, and puts a finished one on the cursor", () => {
+    const n = { code: "KeyN", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
+    const action = keyAction(n);
+    expect(action).toEqual({ type: "menuButton", index: 5 });
+    expect(sidePanelPress(panelView(10_000), null, AREA, { index: 5 }, "left")).toEqual({
+      type: "command",
+      command: { type: "startBuilding", kind: "powerPlant" },
+    });
+    const ready = panelView(0, { kind: "powerPlant", progress: 1, ready: true });
+    expect(sidePanelPress(ready, null, AREA, { index: 5 }, "left")).toEqual({ type: "place", kind: "powerPlant" });
+    // A click on the sixth button does the same as the key.
+    const rect = buildButtons(AREA)[5]!.rect;
+    expect(sidePanelPress(panelView(10_000), null, AREA, { point: { x: rect.x + 3, y: rect.y + 3 } }, "left")).toEqual({
+      type: "command",
+      command: { type: "startBuilding", kind: "powerPlant" },
+    });
+    expect(creditsShortPress(panelView(BUILDING_STATS.powerPlant.cost - 1), null, AREA, { index: 5 }, "left")).toBe(true);
+  });
+
   it("puts a ready Building on the cursor, like a left-click on its button", () => {
     const ready = panelView(0, { kind: "turret", progress: 1, ready: true });
     expect(sidePanelPress(ready, null, AREA, { index: 3 }, "left")).toEqual({ type: "place", kind: "turret" });

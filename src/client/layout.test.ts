@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HQ_BUILDS } from "../sim";
 import { BUILD_BUTTON_HEIGHT, BUTTON_MARGIN, buildButtons } from "./buildPanel";
 import {
   computeLayout,
@@ -9,6 +10,7 @@ import {
   menuRoomNeeded,
   PANEL_EDGE_SCROLL_PX,
   PANEL_WIDTH,
+  POWER_READOUT_HEIGHT,
   SOUND_STRIP_COMPACT_HEIGHT,
   SOUND_STRIP_HEIGHT,
   toMapView,
@@ -18,29 +20,45 @@ import { trainButtons } from "./trainPanel";
 describe("the side panel on a short window", () => {
   // 657 is a 1366x768 laptop less the browser's own bars; 600 is the shortest window the game is laid out for.
   const HEIGHTS = [1080, 800, 720, 706, 657, 600, 540, 480, 360, 260];
+  /** One button for each thing the HQ builds: the longest menu. */
+  const BUTTONS = HQ_BUILDS.length;
+  /** Everything above the menu: the minimap with its margins, then the power line. */
+  const ABOVE_MENU = 220 + POWER_READOUT_HEIGHT;
+  const LEAST_MENU = menuRoomNeeded(BUTTONS);
 
-  it("keeps all five build buttons between the minimap and the sound strip, one under the other", () => {
+  it("has six build buttons, the sixth the Power Plant's", () => {
+    expect(BUTTONS).toBe(6);
+    expect(buildButtons(computeLayout({ width: 1366, height: 657 }).buttons).map((b) => b.kind)[5]).toBe("powerPlant");
+  });
+
+  it("keeps every build button between the power line and the sound strip, one under the other", () => {
     for (const height of HEIGHTS) {
       const l = computeLayout({ width: 1366, height });
       const rects = buildButtons(l.buttons).map((b) => b.rect);
-      expect(rects).toHaveLength(5);
-      expect(rects[0]!.y).toBeGreaterThanOrEqual(l.minimap.y + l.minimap.height);
+      expect(rects).toHaveLength(BUTTONS);
+      expect(rects[0]!.y).toBeGreaterThanOrEqual(l.power.y + l.power.height);
       for (let i = 1; i < rects.length; i++) {
         expect(rects[i]!.y).toBeGreaterThanOrEqual(rects[i - 1]!.y + rects[i - 1]!.height);
       }
-      expect(rects[4]!.y + rects[4]!.height, `window height ${height}`).toBeLessThanOrEqual(l.soundStrip.y);
+      const last = rects.at(-1)!;
+      expect(last.y + last.height, `window height ${height}`).toBeLessThanOrEqual(l.soundStrip.y);
     }
   });
 
-  it("fits five buttons, the minimap and the whole sound strip on a laptop window, none over another or cut off", () => {
-    for (const screen of [{ width: 1366, height: 657 }, { width: 1280, height: 800 }]) {
+  it("fits the minimap, the power line, every button and the sound strip on a laptop window, none over another or cut off", () => {
+    // The whole strip where the window is tall enough; on the short laptop window it is down to its mute-all button.
+    const screens = [
+      { width: 1366, height: 657, strip: SOUND_STRIP_COMPACT_HEIGHT },
+      { width: 1280, height: 800, strip: SOUND_STRIP_HEIGHT },
+    ];
+    for (const screen of screens) {
       const at = `${screen.width}x${screen.height}`;
       const l = computeLayout(screen);
       const rects = buildButtons(l.buttons).map((b) => b.rect);
-      expect(rects.map((r) => r.height > 0), at).toEqual([true, true, true, true, true]);
-      expect(l.soundStrip.height, at).toBe(SOUND_STRIP_HEIGHT);
-      // Top to bottom: minimap, the five buttons, the strip, the window's end.
-      const parts = [l.minimap, ...rects, l.soundStrip];
+      expect(rects.every((r) => r.height >= 52), at).toBe(true);
+      expect(l.soundStrip.height, at).toBe(screen.strip);
+      // Top to bottom: minimap, the power line, the buttons, the strip, the window's end.
+      const parts = [l.minimap, l.power, ...rects, l.soundStrip];
       for (let i = 1; i < parts.length; i++) {
         expect(parts[i]!.y, `${at} part ${i}`).toBeGreaterThanOrEqual(parts[i - 1]!.y + parts[i - 1]!.height);
       }
@@ -52,20 +70,31 @@ describe("the side panel on a short window", () => {
     }
   });
 
-  it("works out the menu's least room from the number of buttons", () => {
-    // A heading of 20, then each button 42 tall with 4 between: four buttons took 200 before the fifth came.
-    expect(menuRoomNeeded(4)).toBe(200);
-    expect(menuRoomNeeded(5)).toBe(246);
-    expect(menuRoomNeeded(1)).toBe(62);
-    // The longest menu is the HQ's five, and the layout plans for it.
-    expect(MENU_SLOTS).toBe(5);
-    const strip = (height: number) => computeLayout({ width: 1024, height }).soundStrip.height;
-    // 220 pixels of minimap and margins, the menu's least room, and the strip.
-    expect(strip(220 + 246 + SOUND_STRIP_HEIGHT)).toBe(SOUND_STRIP_HEIGHT);
-    expect(strip(220 + 246 + SOUND_STRIP_HEIGHT - 1)).toBe(SOUND_STRIP_COMPACT_HEIGHT);
+  it("puts the power line right under the minimap, as wide as the panel's inside, at any height", () => {
+    for (const height of HEIGHTS) {
+      const l = computeLayout({ width: 1366, height });
+      expect(l.power).toEqual({ x: l.minimap.x, y: 220, width: l.minimap.width, height: POWER_READOUT_HEIGHT });
+      expect(l.buttons.y).toBe(l.power.y + l.power.height);
+    }
+    expect(POWER_READOUT_HEIGHT).toBeGreaterThanOrEqual(18);
   });
 
-  it("gives every part of a button to the buttons and none of it to the sound strip", () => {
+  it("works out the menu's least room from the number of buttons", () => {
+    // A heading of 20, then each button 42 tall with 4 between.
+    expect(menuRoomNeeded(4)).toBe(200);
+    expect(menuRoomNeeded(5)).toBe(246);
+    expect(menuRoomNeeded(6)).toBe(292);
+    expect(menuRoomNeeded(7)).toBe(338);
+    expect(menuRoomNeeded(1)).toBe(62);
+    // The longest menu is the HQ's, and the layout plans for it.
+    expect(MENU_SLOTS).toBe(BUTTONS);
+    const strip = (height: number) => computeLayout({ width: 1024, height }).soundStrip.height;
+    // What is above the menu, the menu's least room, and the strip.
+    expect(strip(ABOVE_MENU + LEAST_MENU + SOUND_STRIP_HEIGHT)).toBe(SOUND_STRIP_HEIGHT);
+    expect(strip(ABOVE_MENU + LEAST_MENU + SOUND_STRIP_HEIGHT - 1)).toBe(SOUND_STRIP_COMPACT_HEIGHT);
+  });
+
+  it("gives every part of a button to the buttons and none of it to the sound strip or the power line", () => {
     for (const height of [800, 657, 600]) {
       const l = computeLayout({ width: 1366, height });
       for (const { rect } of buildButtons(l.buttons)) {
@@ -73,6 +102,7 @@ describe("the side panel on a short window", () => {
         for (const y of [rect.y, rect.y + rect.height - 1]) {
           expect(contains(l.buttons, x, y), `window height ${height}`).toBe(true);
           expect(contains(l.soundStrip, x, y), `window height ${height}`).toBe(false);
+          expect(contains(l.power, x, y), `window height ${height}`).toBe(false);
         }
       }
     }
@@ -80,10 +110,10 @@ describe("the side panel on a short window", () => {
 
   it("keeps the buttons full size where there is room, and tall enough to read down to a 600 pixel window", () => {
     const heightAt = (height: number) => buildButtons(computeLayout({ width: 1366, height }).buttons)[0]!.rect.height;
-    expect(heightAt(800)).toBe(BUILD_BUTTON_HEIGHT);
     expect(heightAt(1080)).toBe(BUILD_BUTTON_HEIGHT);
-    // Name, key with cost and one line of hint take about 50 pixels.
-    expect(heightAt(657)).toBeGreaterThanOrEqual(50);
+    // Name, key with cost and one line of hint take 52 pixels.
+    expect(heightAt(800)).toBeGreaterThanOrEqual(52);
+    expect(heightAt(657)).toBeGreaterThanOrEqual(52);
     // Name, key with cost and progress bar, clear of each other, take 42.
     expect(heightAt(600)).toBeGreaterThanOrEqual(42);
   });
@@ -94,31 +124,37 @@ describe("the side panel on a short window", () => {
       const l = computeLayout({ width: 1024, height });
       return { strip: l.soundStrip.height, button: buildButtons(l.buttons)[0]!.rect.height };
     };
+    const whole = ABOVE_MENU + LEAST_MENU + SOUND_STRIP_HEIGHT;
+    const compact = ABOVE_MENU + LEAST_MENU + SOUND_STRIP_COMPACT_HEIGHT;
+    // With six buttons and the power line the whole strip needs a 662 pixel window, and its mute-all button 568.
+    expect([whole, compact]).toEqual([662, 568]);
     // The whole strip while the buttons keep their least height beside it...
-    for (const height of [800, 657, 600, 594]) {
+    for (const height of [1080, 800, whole]) {
       expect(at(height).strip, `window height ${height}`).toBe(SOUND_STRIP_HEIGHT);
       expect(at(height).button, `window height ${height}`).toBeGreaterThanOrEqual(42);
     }
     // ...then only its mute-all button...
-    for (const height of [593, 560, 520, 500]) {
+    for (const height of [whole - 1, 657, 600, compact]) {
       expect(at(height).strip, `window height ${height}`).toBe(SOUND_STRIP_COMPACT_HEIGHT);
       expect(at(height).button, `window height ${height}`).toBeGreaterThanOrEqual(42);
     }
     // ...then none of it (the M key still mutes).
-    for (const height of [499, 480, 466]) {
+    for (const height of [compact - 1, 540, ABOVE_MENU + LEAST_MENU]) {
       expect(at(height).strip, `window height ${height}`).toBe(0);
       expect(at(height).button, `window height ${height}`).toBeGreaterThanOrEqual(42);
     }
   });
 
-  it("keeps the minimap, the buttons and the sound strip inside the window and off each other at any height", () => {
+  it("keeps the minimap, the power line, the buttons and the sound strip inside the window and off each other at any height", () => {
     for (let height = 0; height <= 900; height += 7) {
       const l = computeLayout({ width: 1024, height });
       const rects = buildButtons(l.buttons).map((b) => b.rect);
-      expect(l.buttons.y, `window height ${height}`).toBeGreaterThanOrEqual(l.minimap.y + l.minimap.height);
+      expect(l.power.y, `window height ${height}`).toBeGreaterThanOrEqual(l.minimap.y + l.minimap.height);
+      expect(l.buttons.y, `window height ${height}`).toBeGreaterThanOrEqual(l.power.y + l.power.height);
       expect(l.buttons.height, `window height ${height}`).toBeGreaterThanOrEqual(0);
-      expect(rects).toHaveLength(5);
-      expect(rects[4]!.y + rects[4]!.height, `window height ${height}`).toBeLessThanOrEqual(l.soundStrip.y);
+      expect(rects).toHaveLength(BUTTONS);
+      const last = rects.at(-1)!;
+      expect(last.y + last.height, `window height ${height}`).toBeLessThanOrEqual(l.soundStrip.y);
       expect(l.soundStrip.y, `window height ${height}`).toBe(l.buttons.y + l.buttons.height);
       // A strip that shows at all shows whole: it never hangs off the bottom of the window.
       if (l.soundStrip.height > 0) {

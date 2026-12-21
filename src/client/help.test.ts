@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HELP_HINT, HELP_HINT_SECONDS, HELP_SECTIONS, helpHint, helpScreen, KEY_HELP } from "./help";
+import { HELP_HINT, HELP_HINT_SECONDS, HELP_NOTES, HELP_SECTIONS, helpHint, helpScreen, KEY_HELP } from "./help";
 import { ALL_KEY_CODES, keyAction } from "./keys";
 import type { Rect } from "./layout";
 
@@ -29,6 +29,15 @@ describe("the key list on the help screen", () => {
         expect(row.keys, code).toContain(code.slice(3));
       }
     }
+  });
+
+  it("lists N with the other menu keys, in the order of the buttons they press", () => {
+    const menu = KEY_HELP.find((row) => row.codes.includes("KeyN"))!;
+    expect(menu.codes).toEqual(["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN"]);
+    expect(menu.keys).toBe("Z X C V B N");
+    expect(menu.codes.map((code) => keyAction({ code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }))).toEqual(
+      menu.codes.map((_, index) => ({ type: "menuButton", index })),
+    );
   });
 
   it("names the Control Group keys from the first group to the last", () => {
@@ -70,6 +79,22 @@ describe("the help screen's layout", () => {
       }
       expect(help.fontPx).toBeGreaterThanOrEqual(11);
       expect(help.rowHeight).toBeGreaterThan(help.fontPx);
+    }
+  });
+
+  it("explains power in a note under the lists, inside the panel and clear of every line", () => {
+    expect(HELP_NOTES.some((note) => /^Power: /.test(note) && /Power Plant/.test(note) && /suppl/.test(note) && /draw/.test(note))).toBe(true);
+    for (const screen of SCREENS) {
+      const help = helpScreen(screen);
+      const at = `${screen.width}x${screen.height}`;
+      expect(help.notes.map((note) => note.text), at).toEqual(HELP_NOTES);
+      const lowest = Math.max(...help.sections.flatMap((s) => s.rows.map((row) => row.rect.y + row.rect.height)));
+      help.notes.reduce((bottom, note) => {
+        expect(inside(note.rect, help.panel), at).toBe(true);
+        expect(note.rect.y, at).toBeGreaterThanOrEqual(bottom);
+        expect(note.rect.height, at).toBeGreaterThan(help.fontPx);
+        return note.rect.y + note.rect.height;
+      }, lowest);
     }
   });
 

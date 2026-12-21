@@ -127,6 +127,14 @@ _Avoid_: Tower, defense
 A Building the HQ builds, for the care of hurt Units. It trains Medics.
 _Avoid_: Infirmary, clinic, med bay, field hospital
 
+**Power Plant**:
+A Building the HQ builds that supplies Power. It trains nothing and is unarmed.
+_Avoid_: Generator, reactor, power station
+
+**Power**:
+What a Player's Buildings need to work. Each Building kind either **supplies** Power (the HQ a little, a Power Plant a lot), **draws** it, or does neither (tuning: `POWER`). A Player's **supply** and **draw** are the sums over its Buildings standing at that moment, never stored, and a Building's health changes neither. A Player is **short of power** while its draw is more than its supply; level is not short. A Player's view carries its own supply and draw and nothing of the other Player's.
+_Avoid_: Energy, electricity, low power, brownout, capacity (for supply), load or usage (for draw)
+
 ## Units
 
 **Unit**:

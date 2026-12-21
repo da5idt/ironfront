@@ -9,6 +9,8 @@ import {
   HUD_TEXT,
 } from "./palette";
 import { menuKeyLabel } from "./keys";
+import type { PowerButtonLabel } from "./powerReadout";
+import { drawPowerMark } from "./powerReadoutPainter";
 
 // What the side panel's painters share: the build menu, the train menu and
 // the sound strip all show a key in the same small badge, and both menus lay
@@ -41,6 +43,8 @@ export interface MenuButton {
   readonly index: number;
   readonly name: string;
   readonly cost: number;
+  /** What it would add to the Player's power supply or draw, shown at the end of the cost's line; left out or null for none. */
+  readonly power?: PowerButtonLabel | null;
   /** A click would do nothing: text and cost go grey. */
   readonly greyed: boolean;
   readonly picture: HTMLCanvasElement;
@@ -173,6 +177,7 @@ export function drawMenuButton(ctx: CanvasRenderingContext2D, rect: Rect, button
     ctx.font = "bold 13px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillText(`${button.cost}`, key === null ? textX : textX + KEY_BADGE + 6, rect.y + parts.costY);
+    if (button.power) drawPowerMark(ctx, button.power, textX + textW, rect.y + parts.costY, greyed ? BUTTON_DISABLED_TEXT : null);
   }
   ctx.fillStyle = greyed ? BUTTON_DISABLED_TEXT : HUD_TEXT;
   ctx.font = "11px system-ui, sans-serif";

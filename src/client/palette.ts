@@ -40,6 +40,11 @@ export const BUTTON_PLACING_EDGE = "#f4f4a0";
 export const VOLUME_ON = "#6fb0e0";
 export const VOLUME_OFF = "#2c323c";
 export const SOUND_MUTED = "#f06a55";
+/** The power readout and a build button's power mark: enough power, and the warning colour of a Player short of it. */
+export const POWER_FINE = "#8fd6b4";
+export const POWER_SHORT = "#f06a55";
+/** A build button's mark for a Building that draws power: quiet, as most do. */
+export const POWER_DRAWS = "#c8ccd2";
 /** The banner that shows an alert's text when it is not spoken. */
 export const ALERT_BG = "#15181e";
 export const ALERT_EDGE = "#f0c040";

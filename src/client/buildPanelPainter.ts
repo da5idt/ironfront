@@ -10,6 +10,7 @@ import {
   BUTTON_READY_EDGE,
   HUD_TEXT,
 } from "./palette";
+import { powerButtonLabel } from "./powerReadout";
 
 // Draws the HQ's build buttons from the same pure functions main.ts hit-tests with.
 
@@ -54,6 +55,7 @@ export function drawBuildPanel(
       index,
       name: stats.name,
       cost: stats.cost,
+      power: powerButtonLabel(kind),
       greyed,
       picture: icon(kind),
       largestScale: LARGEST_PICTURE_SCALE,

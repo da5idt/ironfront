@@ -23,6 +23,7 @@ import {
   PANEL_BG,
   PANEL_EDGE,
 } from "./palette";
+import { drawPowerReadout } from "./powerReadoutPainter";
 import { buildingRise, effectInSight, type Presentation, turretFacing } from "./presentation";
 import { drawRallyPoint } from "./selectedBuildingPainter";
 import type { Selection } from "./selection";
@@ -133,6 +134,7 @@ export class Renderer {
 
     this.drawPanel(layout.panel);
     this.minimap.draw(ctx, view, layout.minimap, cam, mapView, alpha);
+    drawPowerReadout(ctx, view.power, layout.power);
     const trainer = trainerOf(view.buildings, overlay.selectedBuilding);
     if (trainer) drawTrainPanel(ctx, view.credits, trainer, layout.buttons, (kind) => this.units.icon(kind, view.playerId));
     else drawBuildPanel(ctx, view, layout.buttons, overlay.placing, (kind) => this.buildings.icon(kind, view.playerId));

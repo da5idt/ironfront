@@ -22,7 +22,7 @@ try {
 } finally {
   rmSync(out, { recursive: true, force: true });
 }
-const { UNIT_STATS, BUILDING_STATS, HQ_BUILDS, TRAINS, TICKS_PER_SECOND, ECONOMY, TRAINING, TROOP_CARRIER, PLACEMENT, tendRate, isArmed, passengerRoom } = sim;
+const { UNIT_STATS, BUILDING_STATS, HQ_BUILDS, TRAINS, TICKS_PER_SECOND, ECONOMY, TRAINING, TROOP_CARRIER, PLACEMENT, tendRate, isArmed, passengerRoom, powerSupply, powerDraw } = sim;
 
 const num = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 1 });
 const seconds = (ticks) => `${num(ticks / TICKS_PER_SECOND)} s`;
@@ -33,6 +33,8 @@ function weapon(w) {
   if (!isArmed(w)) return [none, none, none];
   return [num(w.damage), num(w.range), num(w.damage / (w.reloadTicks / TICKS_PER_SECOND))];
 }
+/** What a Building adds to its Player's power: its supply with a plus, its draw with a minus, a dash for neither. */
+const power = (kind) => (powerSupply(kind) > 0 ? `+${num(powerSupply(kind))}` : powerDraw(kind) > 0 ? `-${num(powerDraw(kind))}` : none);
 const trainedAt = (kind) => Object.entries(TRAINS).filter(([, kinds]) => kinds.includes(kind)).map(([b]) => BUILDING_STATS[b].name).join(", ") || none;
 const CLASS_NAMES = { infantry: "Infantry", vehicle: "Vehicle" };
 
@@ -58,7 +60,7 @@ const buildingRows = buildingKinds.map((kind) => {
   const b = BUILDING_STATS[kind];
   const trains = (TRAINS[kind] ?? []).map((k) => UNIT_STATS[k].name).join(", ");
   const from = HQ_BUILDS.includes(kind) ? "Built by the HQ" : "You start with it";
-  return `    <tr>${cell(b.name)}${cell(num(b.cost), true)}${cell(b.buildTicks > 0 ? seconds(b.buildTicks) : none, true)}${cell(num(b.maxHp), true)}${cell(`${b.width} by ${b.height}`, true)}${cell(num(b.sight), true)}${weapon(b).map((x) => cell(x, true)).join("")}${cell(trains ? `${from}. Trains ${trains}` : from)}</tr>`;
+  return `    <tr>${cell(b.name)}${cell(num(b.cost), true)}${cell(b.buildTicks > 0 ? seconds(b.buildTicks) : none, true)}${cell(num(b.maxHp), true)}${cell(`${b.width} by ${b.height}`, true)}${cell(num(b.sight), true)}${cell(power(kind), true)}${weapon(b).map((x) => cell(x, true)).join("")}${cell(trains ? `${from}. Trains ${trains}` : from)}</tr>`;
 }).join("\n");
 
 writePage("reference.html", "Units and Buildings", "Every Unit and Building in Ironfront with its cost, health, speed and weapon numbers.", `
@@ -75,7 +77,7 @@ ${unitRows}
 
 <h2>Buildings</h2>
 <div class="table-wrap"><table>
-  <thead><tr><th>Building</th><th class="num">Credits</th><th class="num">Time</th><th class="num">Health</th><th class="num">Cells</th><th class="num">Sight</th><th class="num">Damage</th><th class="num">Range</th><th class="num">Damage / s</th><th>Notes</th></tr></thead>
+  <thead><tr><th>Building</th><th class="num">Credits</th><th class="num">Time</th><th class="num">Health</th><th class="num">Cells</th><th class="num">Sight</th><th class="num">Power</th><th class="num">Damage</th><th class="num">Range</th><th class="num">Damage / s</th><th>Notes</th></tr></thead>
   <tbody>
 ${buildingRows}
   </tbody>
@@ -85,6 +87,7 @@ ${buildingRows}
 <ul>
   <li><b>Speed</b> is Cells a second on open ground. <b>Sight</b> and <b>Range</b> are in Cells.</li>
   <li><b>Time</b> is how long it takes to train or build.</li>
+  <li><b>Power</b> is what a Building supplies (+) or draws (-) while it stands. A Player who draws more than it supplies is short of power.</li>
   <li><b>Damage / s</b> is damage divided by the time between shots.</li>
   <li>The game runs at ${num(TICKS_PER_SECOND)} Ticks a second.</li>
 </ul>
