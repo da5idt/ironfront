@@ -178,7 +178,7 @@ function troopCarrierParts(colours: Ramp, roll: number): Part[] {
  * Tank: a broad hull between two full-length tracks, wider and longer than
  * a Raider. The tracks are its outline down both sides, where the Troop
  * Carrier's side plates are in its Player's colour and the Harvester carries
- * a bin and a scoop. An engine grille at the back and a dark ring amidships
+ * a bin and a scoop. An engine grille at the back, and a steel deck with a dark ring amidships
  * for the turret, which is a sprite of its own (paintTankTurret).
  */
 function tankParts(colours: Ramp, roll: number): Part[] {
@@ -186,6 +186,8 @@ function tankParts(colours: Ramp, roll: number): Part[] {
   return [
     { z: 0, has: (x, y) => x >= -6.8 && x <= 6.8 && Math.abs(y) >= 2.7 && Math.abs(y) <= 4.7, ramp: tread },
     block(1, -6.2, 6.2, 2.9, colours),
+    // A bare steel deck amidships, so the turret in its Player's colour stands out from the hull under it.
+    block(1.2, -2.6, 3.2, 2, DECK),
     // The grille's slats run across the hull.
     { z: 1.5, has: (x, y) => x >= -5.6 && x <= -3.4 && Math.abs(y) <= 2, ramp: (x) => (Math.floor(x + 20) % 2 === 0 ? HOLD : STEEL) },
     { z: 1.5, has: (x, y) => x ** 2 + y ** 2 <= 2.9 ** 2, ramp: () => GUNMETAL },
