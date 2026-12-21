@@ -28,7 +28,8 @@ const BUILDINGS = [
 ];
 
 function panelView(credits: number, production: ProductionView | null = null): SidePanelView {
-  return { playerId: 0, credits, production, buildings: BUILDINGS };
+  // Nothing locked, as for a Player with every Building: lockedButtons.test.ts has the locked buttons.
+  return { playerId: 0, credits, production, buildings: BUILDINGS, locked: { buildings: {}, units: {} } };
 }
 
 describe("pressing a side panel button by key", () => {
@@ -64,13 +65,22 @@ describe("pressing a side panel button by key", () => {
     expect(sidePanelPress(ready, null, AREA, { index: 3 }, "left")).toEqual({ type: "place", kind: "turret" });
   });
 
-  it("with a Barracks selected, trains a Rifleman on the first key and does nothing on the other three", () => {
+  it("with a Barracks selected, trains a Rifleman on the first key and a Rocket Gunner on the second (X), and does nothing on the others", () => {
     const view = panelView(10_000);
     expect(sidePanelPress(view, 2, AREA, { index: 0 }, "left")).toEqual({
       type: "command",
       command: { type: "train", buildingId: 2, kind: "rifleman" },
     });
-    for (const index of [1, 2, 3]) expect(sidePanelPress(view, 2, AREA, { index }, "left")).toBeNull();
+    const x = { code: "KeyX", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
+    expect(keyAction(x)).toEqual({ type: "menuButton", index: 1 });
+    const train = { type: "command", command: { type: "train", buildingId: 2, kind: "rocketGunner" } };
+    expect(sidePanelPress(view, 2, AREA, { index: 1 }, "left")).toEqual(train);
+    // A click on its button does the same, and too few Credits greys it.
+    const rect = trainButtons(AREA, "barracks")[1]!.rect;
+    const point = { x: rect.x + 1, y: rect.y + 1 };
+    expect(sidePanelPress(view, 2, AREA, { point }, "left")).toEqual(train);
+    expect(sidePanelPress(panelView(UNIT_STATS.rocketGunner.cost - 1), 2, AREA, { point }, "left")).toBeNull();
+    for (const index of [2, 3, 4]) expect(sidePanelPress(view, 2, AREA, { index }, "left")).toBeNull();
   });
 
   it("with a Vehicle Factory selected, the third key (C) trains a Mechanic; a click on its button does too, a right-click cancels it, and too few Credits greys it", () => {
@@ -228,8 +238,8 @@ describe("the Sell button in the side panel", () => {
   it("does nothing on a right-click, and no menu key reaches it", () => {
     const at = middle(sellButton(AREA, "barracks"));
     expect(sidePanelPress(panelView(10_000), 2, AREA, at, "right")).toBeNull();
-    // The Barracks has one train button; the next place down is the Sell button's.
-    expect(sidePanelPress(panelView(10_000), 2, AREA, { index: 1 }, "left")).toBeNull();
+    // The Barracks has two train buttons; the next place down is the Sell button's.
+    expect(sidePanelPress(panelView(10_000), 2, AREA, { index: 2 }, "left")).toBeNull();
     expect(creditsShortPress(panelView(0), 2, AREA, at, "left")).toBe(false);
   });
 

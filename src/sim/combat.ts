@@ -2,10 +2,11 @@ import type { CommandResult } from "./commands";
 import { OK, reject } from "./commands";
 import { type BuildingSighting, isFootprintVisible, isVisible } from "./fog";
 import type { CommandHandler } from "./handlers";
+import { workShares } from "./power";
 import { claimedCells, driveStart, freeCellNear, freeCellsNear, groupMoveGoals, orderMoveTo, planMove, stepAlong, unitCell, walkingTo } from "./movement";
 import type { BuildingState, MatchState, UnitState } from "./state";
 import { cellIndex, isUnit, ownUnits, removeBuilding } from "./state";
-import { BUILDING_STATS, isArmed, MOVEMENT, UNIT_STATS, type WeaponStats } from "./tuning";
+import { BUILDING_STATS, buildingTraits, isArmed, MOVEMENT, UNIT_STATS, type WeaponStats } from "./tuning";
 import type { CellPos, EntityId, PlayerId, TendTargetClass, Vec } from "./types";
 
 // Units shooting at Units and Buildings. Rules:
@@ -18,8 +19,9 @@ import type { CellPos, EntityId, PlayerId, TendTargetClass, Vec } from "./types"
 //   (the Unit goes idle) when the target dies or can no longer be reached.
 // - Idle Units hold their ground and fire at the nearest Visible enemy Unit in
 //   range, so they return fire; only with no enemy Unit in range do they fire
-//   at an enemy Building. Units on a move order do not fire until they arrive:
-//   a move is how the person pulls Units out of a fight.
+//   at an enemy Building, and never at a Wall unless told to. Units on a move
+//   order do not fire until they arrive: a move is how the person pulls Units
+//   out of a fight.
 // - A Unit on an Attack-move walks its route like a move, but whenever an enemy
 //   it can see is in weapon range it stands and fires, and walks on when
 //   nothing is. Enemies that can shoot back (armed Units and Turrets) come
@@ -184,8 +186,15 @@ function* visibleEnemyUnits(m: MatchState, player: PlayerId): Iterable<UnitState
   for (const t of m.units.values()) if (t.owner !== player && t.hp > 0 && canSeeUnit(m, player, t)) yield t;
 }
 
+/**
+ * The enemy Buildings a Unit may fire at without being told to. A kind that
+ * draws no fire (a Wall) is left out, so no army stops to shoot at one;
+ * an attack Command names its target and does not come through here.
+ */
 function* visibleEnemyBuildings(m: MatchState, player: PlayerId): Iterable<BuildingState> {
-  for (const b of m.buildings.values()) if (b.owner !== player && b.hp > 0 && canSeeBuilding(m, player, b)) yield b;
+  for (const b of m.buildings.values()) {
+    if (b.owner !== player && b.hp > 0 && buildingTraits(b.kind).drawsFire && canSeeBuilding(m, player, b)) yield b;
+  }
 }
 
 /** What an idle Unit fires at: enemy Units first, as they shoot back; Buildings only when no Unit is in range. */
@@ -287,8 +296,10 @@ export function fight(m: MatchState): void {
   for (const u of m.units.values()) {
     if (u.cooldown > 0) u.cooldown--;
   }
+  // A Turret of a Player short of power reloads by less than a Tick each Tick. Units reload as ever.
+  const work = workShares(m);
   for (const b of m.buildings.values()) {
-    if (b.cooldown > 0) b.cooldown--;
+    if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - work[b.owner]);
   }
   for (const u of m.units.values()) {
     if (!canFight(u)) continue;

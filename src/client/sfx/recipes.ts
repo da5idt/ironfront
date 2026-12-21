@@ -4,6 +4,8 @@
 // fades out. engine.ts turns a recipe into Web Audio nodes; keeping recipes as
 // plain data lets their shape be unit tested without a browser.
 
+import { ROCKET_FLIGHT_SECONDS } from "../art/effectArt";
+
 interface LayerBase {
   /** Seconds after the sound starts. */
   readonly start: number;
@@ -50,6 +52,8 @@ export const SOUND_NAMES = [
   "raiderGun",
   "turretCannon",
   "tankCannon",
+  "rocketLauncher",
+  "rocketHit",
   "impact",
   "smallExplosion",
   "largeExplosion",
@@ -103,6 +107,25 @@ export const RECIPES: Record<SoundName, Recipe> = {
       { kind: "noise", filter: "highpass", start: 0, duration: 0.04, gain: 0.4, from: 4200, to: 2400 },
       { kind: "tone", wave: "triangle", start: 0, duration: 0.2, gain: 0.55, from: 190, to: 52 },
       { kind: "noise", filter: "bandpass", q: 0.9, start: 0.01, duration: 0.26, gain: 0.5, from: 1500, to: 260 },
+    ],
+  },
+  // A rocket leaving its tube: a breath of rushing air that opens up, over a note that climbs. No gun's shot rises.
+  rocketLauncher: {
+    cap: 2,
+    layers: [
+      { kind: "noise", filter: "bandpass", q: 0.7, start: 0, duration: 0.32, gain: 0.5, from: 500, to: 3400, attack: 0.02 },
+      { kind: "tone", wave: "sawtooth", start: 0, duration: 0.28, gain: 0.16, from: 110, to: 420, attack: 0.02 },
+      { kind: "noise", filter: "lowpass", start: 0, duration: 0.08, gain: 0.35, from: 900, to: 300 },
+    ],
+  },
+  // A rocket going off where it lands: a flat bang and a short hollow thump, between a bullet's tick and a Vehicle going up.
+  // It is cued with the shot, as every impact is, so every layer waits out the rocket's flight (ROCKET_FLIGHT_SECONDS).
+  rocketHit: {
+    cap: 2,
+    layers: [
+      { kind: "noise", filter: "highpass", start: ROCKET_FLIGHT_SECONDS, duration: 0.05, gain: 0.4, from: 2600, to: 1200 },
+      { kind: "tone", wave: "sine", start: ROCKET_FLIGHT_SECONDS, duration: 0.24, gain: 0.5, from: 150, to: 46 },
+      { kind: "noise", filter: "lowpass", start: ROCKET_FLIGHT_SECONDS, duration: 0.34, gain: 0.55, from: 2000, to: 180 },
     ],
   },
   // A small bright tick where a shot lands.

@@ -6,7 +6,7 @@ import type { PixelBuffer } from "./pixelBuffer";
 import { pixelAt } from "./pixelBuffer";
 import { buildingSprite, damageSprite, loopFrame, TURRET_GUN_PX } from "./spriteSheet";
 
-const KINDS: readonly BuildingKind[] = ["hq", "refinery", "barracks", "vehicleFactory", "turret", "hospital", "powerPlant"];
+const KINDS: readonly BuildingKind[] = ["hq", "refinery", "barracks", "vehicleFactory", "turret", "hospital", "powerPlant", "wall"];
 
 /** Footprints in Cells times the 12 art pixels a Cell takes. */
 const SIZES: Record<BuildingKind, [number, number]> = {
@@ -17,6 +17,7 @@ const SIZES: Record<BuildingKind, [number, number]> = {
   turret: [12, 12],
   hospital: [24, 24],
   powerPlant: [24, 24],
+  wall: [12, 12],
 };
 
 const same = (a: PixelBuffer, b: PixelBuffer) =>
@@ -84,7 +85,7 @@ describe("Building sprites", () => {
         }
       }
       // Enough of it that the owner reads at a glance.
-      expect(playerPixels / a.frames.length, kind).toBeGreaterThanOrEqual(kind === "turret" ? 4 : 30);
+      expect(playerPixels / a.frames.length, kind).toBeGreaterThanOrEqual(kind === "turret" || kind === "wall" ? 4 : 30);
     }
   });
 
@@ -101,8 +102,8 @@ describe("Building sprites", () => {
     expect(damageSprite("refinery")).toBe(damageSprite("refinery"));
   });
 
-  it("move while idle: the frames of every Building but the Turret are not all alike", () => {
-    for (const kind of KINDS.filter((k) => k !== "turret")) {
+  it("move while idle: the frames of every Building but the Turret and the Wall are not all alike", () => {
+    for (const kind of KINDS.filter((k) => k !== "turret" && k !== "wall")) {
       const { frames } = buildingSprite(kind, 0);
       expect(frames.length, kind).toBeGreaterThanOrEqual(4);
       expect(new Set(frames.map((f) => f.data.join())).size, kind).toBeGreaterThanOrEqual(4);
@@ -110,7 +111,7 @@ describe("Building sprites", () => {
   });
 
   it("show lit windows", () => {
-    for (const kind of KINDS.filter((k) => k !== "turret")) {
+    for (const kind of KINDS.filter((k) => k !== "turret" && k !== "wall")) {
       expect(count(buildingSprite(kind, 0).frames[0]!, [ART.windowLight.mid, ART.windowLight.light]), kind).toBeGreaterThan(0);
     }
   });
@@ -177,7 +178,8 @@ describe("Turret gun", () => {
 
 describe("damaged look", () => {
   it("has fire that flickers and thinning smoke over it, with room above the Building to rise into", () => {
-    for (const kind of KINDS) {
+    // The Wall's damaged look has no fire: wallArt.test.ts holds it to its cracks.
+    for (const kind of KINDS.filter((k) => k !== "wall")) {
       const { frames, rise } = damageSprite(kind);
       expect(rise).toBeGreaterThan(0);
       expect(new Set(frames.map((f) => f.data.join())).size, kind).toBeGreaterThanOrEqual(4);

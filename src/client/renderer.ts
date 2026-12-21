@@ -1,5 +1,5 @@
-import type { BuildingKind, CellPos, EntityId, PlayerView } from "../sim";
-import { BuildingPainter } from "./art/buildingPainter";
+import type { BuildingKind, CellPos, EntityId, PlayerView, UnitKind } from "../sim";
+import { BuildingPainter, type PlacingPreview } from "./art/buildingPainter";
 import { EffectPainter } from "./art/effectPainter";
 import { drawBrackets, drawGroupNumber, drawHealthBar, drawPassengerMarks, HEALTH_BAR_PX } from "./art/markerPainter";
 import { PixelWorld } from "./art/pixelWorld";
@@ -50,9 +50,11 @@ export interface Overlay {
   /** What the next click will do, said at the bottom of the Map view while a mode such as Attack-move waits for it; null for none. */
   readonly hint: string | null;
   /** The footprint preview while placing a finished Building. */
-  readonly placement: { readonly kind: BuildingKind; readonly at: CellPos; readonly valid: boolean } | null;
+  readonly placement: PlacingPreview | null;
   /** The finished Building the person is placing, wherever the mouse is; its button shows it. */
   readonly placing: BuildingKind | null;
+  /** The locked build or train button the person has just pressed, for as long as its frame stays lit; null for none. */
+  readonly pressedLocked: BuildingKind | UnitKind | null;
   /** The Victory, defeat or Paused screen over everything, if one shows. */
   readonly screen: ScreenOverlay | null;
   /** The help screen, when it is open: drawn instead of `screen`, so no title shows through its panel. */
@@ -139,9 +141,9 @@ export class Renderer {
     drawPowerReadout(ctx, view.power, layout.power);
     const trainer = trainerOf(view.buildings, overlay.selectedBuilding);
     const sellable = sellableOf(view, overlay.selectedBuilding);
-    if (trainer) drawTrainPanel(ctx, view.credits, trainer, layout.buttons, (kind) => this.units.icon(kind, view.playerId));
+    if (trainer) drawTrainPanel(ctx, view.credits, trainer, layout.buttons, (kind) => this.units.icon(kind, view.playerId), view.locked.units, overlay.pressedLocked);
     else if (sellable) drawSellHeading(ctx, sellable, layout.buttons);
-    else drawBuildPanel(ctx, view, layout.buttons, overlay.placing, (kind) => this.buildings.icon(kind, view.playerId));
+    else drawBuildPanel(ctx, view, layout.buttons, overlay.placing, (kind) => this.buildings.icon(kind, view.playerId), overlay.pressedLocked);
     if (sellable) drawSellButton(ctx, sellable, layout.buttons);
     drawSoundStrip(ctx, overlay.sound, layout.soundStrip);
     if (overlay.alert) drawAlertBanner(ctx, overlay.alert, mapView);

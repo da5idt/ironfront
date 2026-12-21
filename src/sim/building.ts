@@ -2,7 +2,9 @@ import type { CommandResult } from "./commands";
 import { OK, reject } from "./commands";
 import type { CommandHandler } from "./handlers";
 import { isVisible, visibilityAt } from "./fog";
-import { type PlacementGround, placementProblem } from "./placement";
+import { linePlan, type PlacementGround, placementProblem } from "./placement";
+import { workShares } from "./power";
+import { lockedBuildingReason } from "./prerequisites";
 import type { BuildingState, MatchState, ProductionState } from "./state";
 import { addBuilding, cellIndex, isWalkable, spawnUnit } from "./state";
 import { BUILDING_STATS } from "./tuning";
@@ -13,7 +15,7 @@ import type { BuildingKind, CellPos, PlayerId } from "./types";
 // Building waits for the Player to place it before the HQ starts another.
 
 /** What the HQ can build, in panel order. */
-export const HQ_BUILDS: readonly BuildingKind[] = ["refinery", "barracks", "vehicleFactory", "turret", "hospital", "powerPlant"];
+export const HQ_BUILDS: readonly BuildingKind[] = ["refinery", "barracks", "vehicleFactory", "turret", "hospital", "powerPlant", "wall"];
 
 /** Production as a Player sees it. */
 export interface ProductionView {
@@ -40,11 +42,12 @@ export function productionView(m: MatchState, player: PlayerId): ProductionView 
   return { kind: p.kind, progress: total === 0 ? 1 : Math.min(1, p.ticksDone / total), ready: isFinished(p) };
 }
 
-/** Per-Tick system: every Player's HQ works one Tick on its Building. */
+/** Per-Tick system: every Player's HQ works one Tick on its Building, or less of one while the Player is short of power. */
 export function buildProgress(m: MatchState): void {
+  const work = workShares(m);
   for (const player of m.players) {
     const p = player.production;
-    if (p && !isFinished(p)) p.ticksDone++;
+    if (p && !isFinished(p)) p.ticksDone += work[player.id];
   }
 }
 
@@ -65,6 +68,9 @@ export const handleStartBuilding: CommandHandler<"startBuilding"> = (m, player, 
   const state = m.players[player];
   if (!HQ_BUILDS.includes(command.kind)) return reject("the HQ cannot build that");
   if (!hasHq(m, player)) return reject("no HQ");
+  // Asked here and nowhere later: a Building already in production is finished and placed whatever is lost meanwhile.
+  const locked = lockedBuildingReason(m, player, command.kind);
+  if (locked) return reject(locked);
   if (state.production) {
     return reject(isFinished(state.production) ? "a finished Building waits to be placed" : "already building");
   }
@@ -128,10 +134,14 @@ export const handlePlaceBuilding: CommandHandler<"placeBuilding"> = (m, player, 
   const p = state.production;
   if (!p) return reject("nothing is being built");
   if (!isFinished(p)) return reject("the Building is not finished");
-  const problem = placementProblem(matchGround(m, player), p.kind, command.at);
-  if (problem) return reject(problem);
-  const building = addBuilding(m, player, p.kind, command.at);
-  nudgeUnitsOff(m, building);
+  // One rule for one Building and for a line: a kind not laid in lines has a line of one Cell.
+  const plan = linePlan(matchGround(m, player), p.kind, command.at, command.to ?? command.at, state.credits);
+  if (plan.placed === 0) return reject(placementProblem(matchGround(m, player), p.kind, command.at) ?? "cannot be placed there");
+  const placed = plan.cells.slice(0, plan.placed).map((cell) => addBuilding(m, player, p.kind, cell));
+  // After every piece stands, so a hidden Unit moved off one Cell of a line is not put down on the next.
+  for (const b of placed) nudgeUnitsOff(m, b);
+  state.credits -= plan.cost;
+  const building = placed[0]!;
   state.production = null;
   if (building.kind === "refinery") {
     building.freeHarvesterDue = true;

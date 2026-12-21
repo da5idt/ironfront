@@ -25,8 +25,8 @@ const GROUP_KEYS = `${FIRST_GROUP} to ${LAST_GROUP}`;
 
 export const KEY_HELP: readonly KeyHelp[] = [
   {
-    codes: ["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN"],
-    keys: "Z X C V B N",
+    codes: ["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "Comma"],
+    keys: "Z X C V B N ,",
     does: "Press the side panel's buttons, top to bottom.",
   },
   { codes: GROUP_CODES, keys: GROUP_KEYS, does: "Select a Control Group. Twice quickly: look at it." },
@@ -50,7 +50,7 @@ const MOUSE_HELP: readonly HelpLine[] = [
   { keys: "Left-click your Building", does: "Select it, to train Units there or sell it." },
   { keys: "Right-click the ground", does: "Move the selected Units there." },
   { keys: "The same, with a Building selected", does: "Set its rally point there." },
-  { keys: "Right-click an enemy", does: "Attack it." },
+  { keys: "Right-click an enemy", does: "Attack it. Nothing fires at a Wall unless told to." },
   { keys: "Right-click Ore", does: "Send the selected Harvesters to harvest it." },
   { keys: "Right-click your hurt Unit or Building", does: "The selected Medics or Mechanics Tend it." },
   { keys: "Right-click your Troop Carrier", does: "The selected Infantry Board it." },
@@ -74,7 +74,7 @@ export const HELP_SECTIONS: readonly {
  * one line each. Kept short: a line is squeezed to the panel's width.
  */
 export const HELP_NOTES: readonly string[] = [
-  "Power: the HQ and each Power Plant supply it, and most other Buildings draw it. The side panel shows draw / supply.",
+  "Power: the HQ and each Power Plant supply it, most other Buildings draw it. Short of power (draw above supply), building, training and Turrets run at half speed.",
 ];
 
 /** Shown where the person will look for it: under Paused, and over the Map as play starts. */

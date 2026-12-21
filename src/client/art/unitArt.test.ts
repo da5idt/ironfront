@@ -6,7 +6,7 @@ import { FACINGS } from "./buildingArt";
 import { unitSprite } from "./spriteSheet";
 import { HARVESTER_LOADS, paintUnit, UNIT_FRAMES, UNIT_SPRITE_PX, unitFrame } from "./unitArt";
 
-const KINDS: readonly UnitKind[] = ["rifleman", "medic", "mechanic", "raider", "harvester", "troopCarrier", "tank"];
+const KINDS: readonly UnitKind[] = ["rifleman", "medic", "mechanic", "raider", "harvester", "troopCarrier", "tank", "rocketGunner"];
 
 const same = (a: PixelBuffer, b: PixelBuffer) => a.data.every((v, i) => v === b.data[i]);
 
@@ -258,6 +258,98 @@ describe("the Mechanic", () => {
     expect(unitFrame("mechanic", null, 0)).toBe(0);
     expect([0, 1, 2, 3].map((phase) => unitFrame("mechanic", phase, 0))).toEqual([1, 0, 2, 0]);
     const { frames } = unitSprite("mechanic", 0);
+    expect(new Set(frames.map((f) => f[0]!.data.join())).size).toBe(FACINGS);
+    for (let facing = 0; facing < FACINGS; facing++) {
+      const [stand, left, right] = frames[facing]!;
+      expect(same(stand!, left!), `facing ${facing}`).toBe(false);
+      expect(same(stand!, right!), `facing ${facing}`).toBe(false);
+      expect(same(left!, right!), `facing ${facing}`).toBe(false);
+    }
+  });
+});
+
+describe("the Rocket Gunner", () => {
+  const VEST = [ART.flakVest.dark, ART.flakVest.mid, ART.flakVest.light];
+  const TUBE = [ART.launcher.tube, ART.launcher.shade];
+  const NOSE = [ART.launcher.nose];
+  const OWN = [...VEST, ...TUBE, ...NOSE];
+  const OTHERS = [
+    ...[ART.khaki.dark, ART.khaki.mid, ART.khaki.light],
+    ...[ART.ward.dark, ART.ward.mid, ART.ward.light],
+    ...[ART.aid.mark, ART.aid.shade],
+    ...[ART.hardHat.dark, ART.hardHat.mid, ART.hardHat.light],
+    ...[ART.overalls.dark, ART.overalls.mid, ART.overalls.light],
+  ];
+  const ON_FOOT = ["rifleman", "medic", "mechanic"] as const;
+  const different = (a: PixelBuffer, b: PixelBuffer): number => {
+    let n = 0;
+    for (let y = 0; y < a.height; y++) for (let x = 0; x < a.width; x++) if (pixelAt(a, x, y) !== pixelAt(b, x, y)) n++;
+    return n;
+  };
+
+  it("differs from the Rifleman, the Medic and the Mechanic in both Players' colours: a dark vest and a launcher tube, and nothing they wear", () => {
+    expect(UNIT_FRAMES.rocketGunner).toBe(3);
+    for (const owner of PLAYER_IDS) {
+      const gunner = unitSprite("rocketGunner", owner);
+      for (let facing = 0; facing < FACINGS; facing++) {
+        for (let frame = 0; frame < UNIT_FRAMES.rocketGunner; frame++) {
+          const g = gunner.frames[facing]![frame]!;
+          const at = `Player ${owner} facing ${facing} frame ${frame}`;
+          expect(count(g, VEST), at).toBeGreaterThanOrEqual(4);
+          expect(count(g, TUBE), at).toBeGreaterThanOrEqual(5);
+          expect(count(g, OTHERS), at).toBe(0);
+          // Against every frame of that facing of the other three, so no pose of one can pass for another.
+          for (const other of ON_FOOT) {
+            for (const o of unitSprite(other, owner).frames[facing]!) {
+              expect(count(o, OWN), `${at} against the ${other}`).toBe(0);
+              expect(different(g, o), `${at} against the ${other}`).toBeGreaterThanOrEqual(16);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("wears its Player's colour on its helmet and shoulders, and none of its own colours is a Player's", () => {
+    const player = PLAYER_IDS.flatMap((id) => [ART.player[id].dark, ART.player[id].mid, ART.player[id].light]);
+    for (const colour of OWN) expect(player).not.toContain(colour);
+    expect(new Set(OWN).size).toBe(OWN.length);
+    for (const owner of PLAYER_IDS) {
+      const mine = [ART.player[owner].dark, ART.player[owner].mid, ART.player[owner].light];
+      for (let facing = 0; facing < FACINGS; facing++) {
+        expect(count(unitSprite("rocketGunner", owner).frames[facing]![0]!, mine), `Player ${owner} facing ${facing}`).toBeGreaterThanOrEqual(5);
+      }
+    }
+  });
+
+  it("shoulders a launcher longer than a rifle, its warhead leading the way it faces", () => {
+    const still = (facing: number) => unitSprite("rocketGunner", 0).frames[facing]![0]!;
+    for (let facing = 0; facing < FACINGS; facing++) expect(count(still(facing), NOSE), `facing ${facing}`).toBeGreaterThanOrEqual(1);
+    const nose = (facing: number) => centreOf(still(facing), NOSE);
+    const tube = (facing: number) => centreOf(still(facing), TUBE);
+    // The warhead is ahead of the tube's middle: east at 0, south at 4, west at 8, north at 12.
+    expect(nose(0).x).toBeGreaterThan(tube(0).x + 2);
+    expect(nose(8).x).toBeLessThan(tube(8).x - 2);
+    expect(nose(4).y).toBeGreaterThan(tube(4).y + 2);
+    expect(nose(12).y).toBeLessThan(tube(12).y - 2);
+    // Seen from the side it is wider than a Rifleman with his rifle levelled.
+    expect(box(still(0)).width).toBeGreaterThan(box(unitSprite("rifleman", 0).frames[0]![0]!).width);
+  });
+
+  it("is Infantry-sized, smaller than a Raider, and stays inside its sprite with a clear pixel all round", () => {
+    for (let facing = 0; facing < FACINGS; facing++) {
+      const size = (kind: UnitKind) => solid(unitSprite(kind, 0).frames[facing]![0]!).length;
+      expect(size("rocketGunner") * 1.5, `facing ${facing}`).toBeLessThan(size("raider"));
+      for (const frame of unitSprite("rocketGunner", 0).frames[facing]!) {
+        for (const p of solid(frame)) expect(p.x > 0 && p.y > 0 && p.x < UNIT_SPRITE_PX - 1 && p.y < UNIT_SPRITE_PX - 1).toBe(true);
+      }
+    }
+  });
+
+  it("shows which way it faces, and steps left, together, right, together as it walks", () => {
+    expect(unitFrame("rocketGunner", null, 0)).toBe(0);
+    expect([0, 1, 2, 3].map((phase) => unitFrame("rocketGunner", phase, 0))).toEqual([1, 0, 2, 0]);
+    const { frames } = unitSprite("rocketGunner", 0);
     expect(new Set(frames.map((f) => f[0]!.data.join())).size).toBe(FACINGS);
     for (let facing = 0; facing < FACINGS; facing++) {
       const [stand, left, right] = frames[facing]!;

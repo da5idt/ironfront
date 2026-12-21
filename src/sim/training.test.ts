@@ -94,6 +94,8 @@ describe("the queue", () => {
   it("trains the oldest Unit first; only it makes progress", () => {
     const match = createMatch(openMap(30, 30), 1);
     const factory = building(match, 0, "vehicleFactory", 10, 10);
+    // A Power Plant, so the Vehicle Factory's draw does not leave the Player short of power and training at half speed.
+    addTestBuilding(match, 0, "powerPlant", { x: 0, y: 8 });
     setTestCredits(match, 0, 10_000);
     issueCommand(match, 0, { type: "train", buildingId: factory, kind: "raider" });
     issueCommand(match, 0, { type: "train", buildingId: factory, kind: "harvester" });
@@ -163,6 +165,8 @@ describe("cancelling training", () => {
   it("takes the newest Unit off the queue and refunds it, leaving the one in training alone", () => {
     const match = createMatch(openMap(30, 30), 1);
     const factory = building(match, 0, "vehicleFactory", 10, 10);
+    // A Power Plant, so the Vehicle Factory's draw does not leave the Player short of power and training at half speed.
+    addTestBuilding(match, 0, "powerPlant", { x: 0, y: 8 });
     setTestCredits(match, 0, 10_000);
     issueCommand(match, 0, { type: "train", buildingId: factory, kind: "raider" });
     issueCommand(match, 0, { type: "train", buildingId: factory, kind: "harvester" });

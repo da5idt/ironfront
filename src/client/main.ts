@@ -42,7 +42,17 @@ import {
 import { computeLayout, contains, edgeScroll, type Layout, toMapView } from "./layout";
 import { type Clock, interpolationAlpha, stepClock } from "./loop";
 import { cameraOnMinimapPoint, minimapToCell } from "./minimap";
-import { type PlacingOutcome, placingMapClick, placingPreview } from "./placing";
+import {
+  LINE_PLACING_HINT,
+  lineHint,
+  placedByDragging,
+  type PlacingLinePreview,
+  type PlacingOutcome,
+  placingLinePreview,
+  placingLineRelease,
+  placingMapClick,
+  placingPreview,
+} from "./placing";
 import { present, type Presentation } from "./presentation";
 import { type Overlay, Renderer } from "./renderer";
 import { ATTACK_MOVE_HINT, attackMoveClick, type AttackMoveOutcome, canArmAttackMove } from "./attackMoveMode";
@@ -76,7 +86,7 @@ import { channelGain, storageOrNull } from "./sfx/mixer";
 import { createSfx } from "./sfx/sfx";
 import { soundStripAction } from "./sfx/soundStrip";
 import { sellKeyCommand } from "./sellPanel";
-import { type ButtonTarget, creditsShortPress, sidePanelPress } from "./sidePanel";
+import { type ButtonTarget, creditsShortPress, type LockedPress, lockedPress, sidePanelPress } from "./sidePanel";
 
 // Wires the browser to the Simulation: a fixed-Tick clock, the camera, input
 // (selection stays here; Commands go to the Simulation) and drawing.
@@ -315,11 +325,21 @@ function rightClickAt(point: { x: number; y: number }): void {
 
 /** The finished Building being placed, while the person picks a spot; null otherwise. */
 let placing: BuildingKind | null = null;
+/** The Cell the mouse button went down on while placing a Building laid in lines (the Wall), until it comes up; null otherwise. */
+let lineStart: CellPos | null = null;
+
+/** How long a locked button's frame stays lit after a press on it. */
+const LOCKED_PRESS_MS = 900;
+/** The locked button last pressed and when, so its frame can light up over the reason it reads. */
+let lockedPressed: { readonly kind: LockedPress["kind"]; readonly at: number } | null = null;
 
 /** A click on, or the menu key of, a side panel button: the build menu's or the selected trainer's. */
 function pressSidePanel(target: ButtonTarget, button: "left" | "right"): void {
   const action = sidePanelPress(view, selectedBuilding, layout.buttons, target, button);
   if (!action) {
+    // A locked button gives no Command: all a press does is point at the reason it reads.
+    const locked = lockedPress(view, selectedBuilding, layout.buttons, target, button);
+    if (locked) lockedPressed = { kind: locked.kind, at: performance.now() };
     if (creditsShortPress(view, selectedBuilding, layout.buttons, target, button)) {
       alerts.raise({ kind: "creditsShort" }, playSeconds);
     }
@@ -377,8 +397,23 @@ function onPlacingOutcome(outcome: PlacingOutcome): void {
   }
 }
 
+/** The Cell under a point of the window, on the Map or off its edge. */
+function cellUnder(at: { x: number; y: number }): CellPos {
+  const m = toMapView(layout, at);
+  return screenToCell(camera, m.x, m.y);
+}
+
+/** The line being dragged, from the Cell the button went down on to the Cell under the mouse; null when none is. */
+function linePreview(): PlacingLinePreview | null {
+  if (!placing || !lineStart || !mouse) return null;
+  // Wherever the mouse is, the side panel included: letting go there lays the line this shows.
+  return placingLinePreview(view, placing, lineStart, cellUnder(mouse));
+}
+
 /** The footprint preview under the mouse, or null when not placing or off the Map view. */
 function placementPreview(): Overlay["placement"] {
+  const line = linePreview();
+  if (line) return line;
   if (!placing || !mouse || !contains(layout.mapView, mouse.x, mouse.y)) return null;
   const m = toMapView(layout, mouse);
   return placingPreview(view, placing, screenToCell(camera, m.x, m.y));
@@ -442,7 +477,12 @@ canvas.addEventListener("mousedown", (e) => {
   const inView = toMapView(layout, at);
   if (placing) {
     // While placing, a Map click never selects or orders anyone about.
-    if (e.button === 0 || e.button === 2) {
+    if (e.button === 0 && placedByDragging(placing)) {
+      // A line begins: it is laid when the button comes up, on this Cell for a click with no drag.
+      lineStart = screenToCell(camera, inView.x, inView.y);
+    } else if (e.button === 0 || e.button === 2) {
+      // A right-click cancels placing, and with it a line being dragged.
+      lineStart = null;
       const cell = screenToCell(camera, inView.x, inView.y);
       onPlacingOutcome(placingMapClick(view, placing, cell, e.button === 0 ? "left" : "right"));
     }
@@ -492,6 +532,13 @@ window.addEventListener("mousemove", (e) => {
 });
 window.addEventListener("mouseup", (e) => {
   if (e.button === 0) minimapDrag = false;
+  if (e.button === 0 && lineStart) {
+    const from = lineStart;
+    lineStart = null;
+    // Escape may have cancelled placing with the button still down: then nothing is laid.
+    if (placing) onPlacingOutcome(placingLineRelease(view, placing, from, cellUnder({ x: e.clientX, y: e.clientY })));
+    return;
+  }
   if (e.button !== 0 || !drag) return;
   const end = { x: e.clientX, y: e.clientY };
   if (isDrag(drag.start, end)) {
@@ -645,6 +692,10 @@ function frame(now: number): void {
   canvas.style.cursor = attackMoveArmed && !covered ? "crosshair" : "";
   // Nothing left to place (cancelled, or the Match ended): leave placement mode.
   if (placing && !view.production?.ready) placing = null;
+  // Placing ended some other way (Escape, a right-click, a restart) with the button still down: no line is left to lay.
+  if (!placing) lineStart = null;
+  const line = covered ? null : linePreview();
+  const placingHint = line ? lineHint(line) : placing && placedByDragging(placing) ? LINE_PLACING_HINT : null;
 
   const cameraSeconds = Math.min(frameMs, MAX_CAMERA_FRAME_MS) / 1000;
   // The help screen hides the Map, so the camera stays put under it: a mouse resting at an edge would scroll it unseen.
@@ -667,9 +718,10 @@ function frame(now: number): void {
       drag && isDrag(drag.start, drag.now) ? { a: toMapView(layout, drag.start), b: toMapView(layout, drag.now) } : null,
     moveMarker: moveMarker ? { cell: moveMarker.cell, age: Math.max(0, markerAge), kind: moveMarker.kind } : null,
     // Not under a screen, where no click reaches the Map. What the next click does comes before the help key's name.
-    hint: covered ? null : attackMoveArmed ? ATTACK_MOVE_HINT : helpHint(playSeconds),
+    hint: covered ? null : attackMoveArmed ? ATTACK_MOVE_HINT : (placingHint ?? helpHint(playSeconds)),
     placement: placementPreview(),
     placing,
+    pressedLocked: lockedPressed && now - lockedPressed.at < LOCKED_PRESS_MS ? lockedPressed.kind : null,
     selectedBuilding,
     presentation,
     sound: sfx.settings(),

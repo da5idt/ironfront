@@ -28,6 +28,22 @@ class Docs(unittest.TestCase):
             self.assertIsNotNone(found, f"{key} is not in tuning.ts")
             self.assertEqual(int(value.replace(",", "")), int(found.group(1)), f"{key} on the how-to-play page")
 
+    def test_what_needs_what_on_the_how_to_play_page_is_the_prerequisite_table(self):
+        source = (ROOT / "src/sim/prerequisites.ts").read_text()
+        table = re.search(r"export const PREREQUISITES\b.*?= \{(.*?)\n\};", source, re.S)
+        self.assertIsNotNone(table, "the prerequisite table is not where it was in prerequisites.ts")
+        in_code = {kind: re.findall(r'"(\w+)"', needs) for kind, needs in re.findall(r"(\w+): \[([^\]]*)\]", table.group(1))}
+        self.assertGreater(len(in_code), 0, "no entry was read from the prerequisite table")
+        page = (DOCS / "how-to-play.html").read_text()
+        on_page = {kind: needs.split(",") for kind, needs in re.findall(r'data-needs="(\w+):([\w,]+)"', page)}
+        self.assertEqual(on_page, in_code)
+        # The words in each row are held to its mark, so the row cannot say something else than it is checked for.
+        name = lambda kind: re.sub(r"(?<!^)([A-Z])", r" \1", kind).title()
+        for kind, needs in on_page.items():
+            row = re.search(rf'<tr data-needs="{kind}:[^"]*"><td>(.*?)</td><td>(.*?)</td></tr>', page)
+            self.assertIn(name(kind), row.group(1))
+            self.assertEqual(row.group(2), " and ".join(f"a {name(need)}" for need in needs))
+
     def test_every_link_between_docs_pages_leads_to_a_page(self):
         pages = sorted(DOCS.glob("*.html")) + [MAP_SCRIPT.parent / "template.html"]
         for page in pages:

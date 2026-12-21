@@ -118,7 +118,9 @@ describe("placing a Building", () => {
 
   it("places over an enemy Unit this Player cannot see, nudging it to the nearest free Cell", () => {
     const match = createMatch(openMap(30, 30), 1);
-    issueCommand(match, 0, { type: "startBuilding", kind: "vehicleFactory" });
+    // A Vehicle Factory needs a Power Plant standing before the HQ will start it.
+    addTestBuilding(match, 0, "powerPlant", { x: 0, y: 6 });
+    expect(issueCommand(match, 0, { type: "startBuilding", kind: "vehicleFactory" })).toEqual({ ok: true });
     // An outpost Barracks sees (20,20) but not (22,22); a scout explores both, then walks off.
     addTestBuilding(match, 0, "barracks", { x: 15, y: 15 });
     const scout = addTestUnit(match, 0, "rifleman", { x: 22, y: 21 });
@@ -238,7 +240,7 @@ describe("cancelling a Building", () => {
     expect(issueCommand(match, 0, { type: "cancelBuilding" })).toEqual({ ok: true });
     expect(getPlayerView(match, 0).credits).toBe(ECONOMY.startingCredits);
     expect(getPlayerView(match, 0).production).toBeNull();
-    expect(issueCommand(match, 0, { type: "startBuilding", kind: "turret" }).ok).toBe(true);
+    expect(issueCommand(match, 0, { type: "startBuilding", kind: "powerPlant" }).ok).toBe(true);
   });
 
   it("refunds a finished Building still waiting to be placed", () => {

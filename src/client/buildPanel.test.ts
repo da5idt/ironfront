@@ -5,7 +5,8 @@ import { buildButtons, buttonAt, buttonLook, buttonState, footprintAt, type Pane
 const AREA = { x: 1000, y: 230, width: 220, height: 500 };
 
 function viewWith(credits: number, production: ProductionView | null): PanelView {
-  return { credits, production };
+  // Nothing locked: these tests are about Credits and the HQ; lockedButtons.test.ts has the locked ones.
+  return { credits, production, locked: { buildings: {}, units: {} } };
 }
 
 describe("build panel layout and hit testing", () => {

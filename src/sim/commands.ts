@@ -20,7 +20,12 @@ export type Command =
   | { readonly type: "setRallyPoint"; readonly buildingId: EntityId; readonly target: CellPos }
   | { readonly type: "startBuilding"; readonly kind: BuildingKind }
   | { readonly type: "cancelBuilding" }
-  | { readonly type: "placeBuilding"; readonly at: CellPos }
+  /**
+   * Places the finished Building with its top-left Cell at `at`. For a kind laid in lines (the Wall), `to` is where
+   * the line ends: it runs along the longer of the row or column from `at`, each piece after the first is paid for
+   * as it is placed, and it stops at the first Cell that cannot take one or cannot be paid for.
+   */
+  | { readonly type: "placeBuilding"; readonly at: CellPos; readonly to?: CellPos }
   | { readonly type: "train"; readonly buildingId: EntityId; readonly kind: UnitKind }
   | { readonly type: "cancelTraining"; readonly buildingId: EntityId }
   /** Sell: one own Building other than the HQ is gone at once, and half its cost comes back as Credits. */

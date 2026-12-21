@@ -1,9 +1,11 @@
-import { BUILDING_STATS, type BuildingKind, type PlayerView } from "../sim";
+import { BUILDING_STATS, type BuildingKind, type PlayerView, type UnitKind } from "../sim";
 import { BUTTON_MARGIN, BUTTONS_HEADER, buildButtons, buttonLook, type ButtonState } from "./buildPanel";
 import { drawMenuButton } from "./buttonPainter";
 import type { Rect } from "./layout";
+import { needsLines } from "./lockedLabel";
 import {
   BUTTON_EDGE,
+  BUTTON_LOCKED,
   BUTTON_PLACING_EDGE,
   BUTTON_PROGRESS,
   BUTTON_READY,
@@ -16,7 +18,8 @@ import { powerButtonLabel } from "./powerReadout";
 
 type Look = ButtonState | "placing";
 
-const HINTS: Record<Look, readonly string[]> = {
+/** A locked button's hint is not here: it names what that Building needs (lockedLabel.ts). */
+const HINTS: Record<Exclude<Look, "locked">, readonly string[]> = {
   available: [],
   unaffordable: ["not enough", "Credits"],
   busy: ["HQ busy"],
@@ -30,7 +33,8 @@ const LARGEST_PICTURE_SCALE = 3;
 
 /**
  * `placing` is the Building the person is placing, if any; `icon` gives a
- * Building's still picture in the Player's colours.
+ * Building's still picture in the Player's colours. `pressedLocked` is the
+ * locked button just pressed, if any: its frame lights up for a moment.
  */
 export function drawBuildPanel(
   ctx: CanvasRenderingContext2D,
@@ -38,6 +42,7 @@ export function drawBuildPanel(
   area: Rect,
   placing: BuildingKind | null,
   icon: (kind: BuildingKind) => HTMLCanvasElement,
+  pressedLocked: BuildingKind | UnitKind | null,
 ): void {
   ctx.textBaseline = "middle";
   ctx.font = "bold 13px system-ui, sans-serif";
@@ -46,7 +51,8 @@ export function drawBuildPanel(
   ctx.fillText("Build", area.x + BUTTON_MARGIN, area.y + BUTTONS_HEADER / 2);
   for (const [index, { kind, rect }] of buildButtons(area).entries()) {
     const look = buttonLook(view, kind, placing);
-    const greyed = look === "unaffordable" || look === "busy";
+    const greyed = look === "locked" || look === "unaffordable" || look === "busy";
+    const pressed = look === "locked" && pressedLocked === kind;
     const progress = view.production?.progress ?? 0;
     const stats = BUILDING_STATS[kind];
     // The frame says what the button is doing: ready to place, or being placed right now.
@@ -63,11 +69,12 @@ export function drawBuildPanel(
       pictureDimmed: greyed || look === "building",
       builtShare: look === "building" ? progress : null,
       corner: null,
-      hints: HINTS[look],
+      hints: look === "locked" ? [] : HINTS[look],
+      ...(look === "locked" ? { reason: needsLines(view.locked.buildings[kind] ?? []) } : {}),
       bar: look === "building" || marked ? { share: progress, colour: look === "building" ? BUTTON_PROGRESS : BUTTON_READY } : null,
       edge: {
-        colour: look === "placing" ? BUTTON_PLACING_EDGE : look === "ready" ? BUTTON_READY_EDGE : BUTTON_EDGE,
-        thick: marked ? 2 : 1,
+        colour: pressed ? BUTTON_LOCKED : look === "placing" ? BUTTON_PLACING_EDGE : look === "ready" ? BUTTON_READY_EDGE : BUTTON_EDGE,
+        thick: marked || pressed ? 2 : 1,
       },
     });
   }

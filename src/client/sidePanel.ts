@@ -1,4 +1,4 @@
-import type { BuildingView, EntityId, PlayerView } from "../sim";
+import type { BuildingKind, BuildingView, EntityId, PlayerView, UnitKind } from "../sim";
 import { buildButtons, buttonAt, buttonState, type PanelAction, panelClick } from "./buildPanel";
 import { contains, type Rect } from "./layout";
 import { sellButton, sellTarget } from "./sellPanel";
@@ -14,7 +14,7 @@ import { trainButtonAt, trainButtons, trainButtonState, trainClick, trainerOf } 
 // build menu. No menu key reaches the Sell button: it has a key of its own.
 
 /** What the side panel reads from a PlayerView. */
-export type SidePanelView = Pick<PlayerView, "playerId" | "credits" | "production" | "buildings">;
+export type SidePanelView = Pick<PlayerView, "playerId" | "credits" | "production" | "buildings" | "locked">;
 
 /** Which button: the one under a point on screen, or the one at an index from the top (0 is the top button), as a menu key names it. */
 export type ButtonTarget = { readonly point: { readonly x: number; readonly y: number } } | { readonly index: number };
@@ -58,7 +58,7 @@ export function sidePanelPress(
   const trainer = trainerOf(view.buildings, selectedBuilding);
   if (trainer) {
     const kind = targeted(trainButtons(area, trainer.kind), target, trainButtonAt);
-    const command = kind ? trainClick(trainer.id, trainer.training, view.credits, kind, button) : null;
+    const command = kind ? trainClick(trainer.id, trainer.training, view.credits, kind, button, view.locked.units) : null;
     return command ? { type: "command", command } : null;
   }
   // Its Sell button is all the panel shows for a Building that trains nothing.
@@ -86,9 +86,41 @@ export function creditsShortPress(
   const trainer = trainerOf(view.buildings, selectedBuilding);
   if (trainer) {
     const kind = targeted(trainButtons(area, trainer.kind), target, trainButtonAt);
-    return kind !== null && trainButtonState(view.credits, trainer.training, kind).status === "unaffordable";
+    return kind !== null && trainButtonState(view.credits, trainer.training, kind, view.locked.units).status === "unaffordable";
   }
   if (sellableOf(view, selectedBuilding)) return false;
   const kind = targeted(buildButtons(area), target, buttonAt);
   return kind !== null && buttonState(view, kind) === "unaffordable";
+}
+
+/** A locked button that was pressed: what it would build or train, and the Buildings that still needs. */
+export interface LockedPress {
+  readonly kind: BuildingKind | UnitKind;
+  readonly needs: readonly BuildingKind[];
+}
+
+/**
+ * The locked button a left press lands on, by key or by click, or null when
+ * the press is on anything else. Such a press gives no Command (sidePanelPress
+ * answers null for it); this is so the panel can point at the reason the
+ * button already reads.
+ */
+export function lockedPress(
+  view: SidePanelView,
+  selectedBuilding: EntityId | null,
+  area: Rect,
+  target: ButtonTarget,
+  button: "left" | "right",
+): LockedPress | null {
+  if (button !== "left") return null;
+  const trainer = trainerOf(view.buildings, selectedBuilding);
+  if (trainer) {
+    const kind = targeted(trainButtons(area, trainer.kind), target, trainButtonAt);
+    const needs = kind ? view.locked.units[kind] : undefined;
+    return kind && needs ? { kind, needs } : null;
+  }
+  if (sellableOf(view, selectedBuilding)) return null;
+  const kind = targeted(buildButtons(area), target, buttonAt);
+  // Not the one under way: its button shows progress or waits to be placed, whatever has been lost since.
+  return kind !== null && buttonState(view, kind) === "locked" ? { kind, needs: view.locked.buildings[kind]! } : null;
 }

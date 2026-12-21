@@ -40,6 +40,7 @@ describe("Unit classes", () => {
       harvester: "vehicle",
       troopCarrier: "vehicle",
       tank: "vehicle",
+      rocketGunner: "infantry",
     };
     expect(Object.fromEntries(Object.entries(UNIT_STATS).map(([kind, stats]) => [kind, stats.class]))).toEqual(classes);
   });

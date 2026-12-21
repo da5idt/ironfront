@@ -1,7 +1,9 @@
 import type { MatchState } from "./state";
+import { buildingTraits } from "./tuning";
 import { type PlayerId, PLAYER_IDS } from "./types";
 
 // Victory: a Player with no Buildings left loses at the end of that Tick.
+// Walls do not count: a Player left with nothing but Walls has none.
 //
 // Both Players can lose their last Building in the same Tick, as every shot
 // lands before the dead are removed. A Match always names a winner, so that
@@ -10,8 +12,9 @@ import { type PlayerId, PLAYER_IDS } from "./types";
 // fixed, so replays agree, and the case needs two last Buildings to fall in
 // the same twentieth of a second.
 
+/** True while the Player has a Building that keeps it in the Match; a Wall is none (tuning: `BUILDING_TRAITS`). */
 function hasBuildings(m: MatchState, player: PlayerId): boolean {
-  for (const b of m.buildings.values()) if (b.owner === player) return true;
+  for (const b of m.buildings.values()) if (b.owner === player && buildingTraits(b.kind).countsForVictory) return true;
   return false;
 }
 

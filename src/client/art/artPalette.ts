@@ -59,13 +59,17 @@ export const ART = {
   hardHat: { dark: "#a87c14", mid: "#e8b820", light: "#f8e078" },
   /** A Mechanic's oil-dark overalls. */
   overalls: { dark: "#2e2a26", mid: "#4a443c", light: "#6a6256" },
+  /** A Rocket Gunner's padded vest. A dark blue-green slate, so it reads as neither khaki, overalls nor a Player's colour, and stands off the grass. */
+  flakVest: { dark: "#1c2f33", mid: "#2f5057", light: "#4f7f88" },
+  /** A Rocket Gunner's launcher: a pale tube with an orange warhead showing at its mouth. */
+  launcher: { tube: "#e4ddc2", shade: "#a8a188", nose: "#ff8a2c" },
   packedEarth: ["#55472d", "#625337", "#706042"],
   hazard: { yellow: "#e8b820", black: "#1c1a14" },
   /** Small lights on Buildings, lit and unlit. */
   lamp: { redOn: "#ff5040", redOff: "#4a1812", amberOn: "#ffb030", amberOff: "#4a3410", flood: "#ffe9a0" },
   weldSpark: "#d8f4ff",
-  /** The placement preview's wash: green where the Building fits, red where it does not. */
-  placing: { fits: "#5fd35f", blocked: "#e04a3a" },
+  /** The placement preview's wash: green where the Building fits, red where it does not, amber for a Cell of a line the Credits do not reach. */
+  placing: { fits: "#5fd35f", blocked: "#e04a3a", short: "#f0b838" },
   /** Pixel-style selection brackets and health bars. */
   marker: { selection: "#f4f4a0", healthBack: "#0a0c0e", healthGood: "#5fd35f", healthLow: "#e04a3a", passenger: "#bfe9ff" },
   /** Minimap and frame trims around the Map view. */

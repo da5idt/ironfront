@@ -21,7 +21,7 @@
 </nav></header>
 <main class="doc">
 <h1>How to play</h1>
-<p class="lede">Destroy every Building the Computer Opponent has before it destroys yours. A Player with no Buildings left loses.</p>
+<p class="lede">Destroy every Building the Computer Opponent has before it destroys yours. A Player with no Buildings left loses, and Walls do not count.</p>
 
 <h2>Your first minutes</h2>
 <ol>
@@ -38,7 +38,7 @@
 <h2>Building and training</h2>
 <ul>
   <li><b>Build:</b> click a build button in the side panel, or press its key. The HQ builds one Building at a time, and the Credits are paid when it starts.</li>
-  <li><b>Place:</b> when the Building is ready, click its button or press its key again to put it on the cursor, then click the Map. It must go close to a Building you already have. Right-click or <kbd>Esc</kbd> puts it back.</li>
+  <li><b>Place:</b> when the Building is ready, click its button or press its key again to put it on the cursor, then click the Map. It must go close to a Building you already have. Right-click or <kbd>Esc</kbd> puts it back. A Wall can be laid as a line: see Walls below.</li>
   <li><b>Train:</b> click a Barracks, Vehicle Factory or Hospital. The side panel then shows what it trains, on the same keys. Each Building has its own short queue.</li>
   <li><b>Rally point:</b> with one of those Buildings selected, right-click the Map to say where its new Units gather.</li>
 </ul>
@@ -48,22 +48,40 @@
   <thead><tr><th>Building</th><th>Key</th><th class="num">Credits</th><th>What it does</th></tr></thead>
   <tbody>
     <tr><td>Refinery</td><td><kbd>Z</kbd></td><td class="num" data-stat="refinery.cost">1,200</td><td>Where Harvesters unload Ore for Credits. Each one comes with a free Harvester.</td></tr>
-    <tr><td>Barracks</td><td><kbd>X</kbd></td><td class="num" data-stat="barracks.cost">400</td><td>Trains Riflemen.</td></tr>
+    <tr><td>Barracks</td><td><kbd>X</kbd></td><td class="num" data-stat="barracks.cost">400</td><td>Trains Riflemen and Rocket Gunners.</td></tr>
     <tr><td>Vehicle Factory</td><td><kbd>C</kbd></td><td class="num" data-stat="vehicleFactory.cost">1,500</td><td>Trains Raiders, Harvesters, Mechanics, Troop Carriers and Tanks.</td></tr>
     <tr><td>Turret</td><td><kbd>V</kbd></td><td class="num" data-stat="turret.cost">500</td><td>Defends by itself: it attacks enemy Units in range.</td></tr>
     <tr><td>Hospital</td><td><kbd>B</kbd></td><td class="num" data-stat="hospital.cost">800</td><td>Trains Medics.</td></tr>
     <tr><td>Power Plant</td><td><kbd>N</kbd></td><td class="num" data-stat="powerPlant.cost">600</td><td>Supplies <span data-stat="supply.powerPlant">100</span> power.</td></tr>
+    <tr><td>Wall</td><td><kbd>,</kbd></td><td class="num" data-stat="wall.cost">50</td><td>Takes one Cell and blocks every Unit, yours too. Shots pass over it.</td></tr>
   </tbody>
 </table></div>
 
+<h3>What needs what</h3>
+<p>Some Buildings and Units need another of your Buildings to stand first. Until it does, the button is greyed and says what it needs, such as "Needs Barracks", and pressing it or its key costs nothing. Everything not listed here needs only the HQ, or the Building that trains it.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>To build or train</th><th>You need</th></tr></thead>
+  <tbody>
+    <tr data-needs="vehicleFactory:refinery,powerPlant"><td>Vehicle Factory</td><td>a Refinery and a Power Plant</td></tr>
+    <tr data-needs="turret:barracks"><td>Turret</td><td>a Barracks</td></tr>
+    <tr data-needs="hospital:barracks"><td>Hospital</td><td>a Barracks</td></tr>
+    <tr data-needs="rocketGunner:vehicleFactory"><td>Rocket Gunner (at the Barracks)</td><td>a Vehicle Factory</td></tr>
+  </tbody>
+</table></div>
+<p>If you lose or sell the Building something needs, its button locks again until you have one once more. A Building the HQ is already building, and Units already in a queue, still finish. The Computer Opponent follows the same rule.</p>
+
 <h3>Power</h3>
-<p>Your HQ supplies <span data-stat="supply.hq">50</span> power and each Power Plant <span data-stat="supply.powerPlant">100</span>. A Refinery draws <span data-stat="draw.refinery">30</span>, a Barracks <span data-stat="draw.barracks">20</span>, a Vehicle Factory <span data-stat="draw.vehicleFactory">40</span>, a Turret <span data-stat="draw.turret">20</span> and a Hospital <span data-stat="draw.hospital">20</span>. The power line under the minimap shows what you draw against what you supply, and each build button shows what its Building would add. The line turns red and says "short" when you draw more than you supply; build another Power Plant to put that right. A damaged Power Plant supplies as much as a whole one, and a destroyed one supplies nothing. You cannot see the other Player's power.</p>
+<p>Your HQ supplies <span data-stat="supply.hq">50</span> power and each Power Plant <span data-stat="supply.powerPlant">100</span>. A Refinery draws <span data-stat="draw.refinery">30</span>, a Barracks <span data-stat="draw.barracks">20</span>, a Vehicle Factory <span data-stat="draw.vehicleFactory">40</span>, a Turret <span data-stat="draw.turret">20</span> and a Hospital <span data-stat="draw.hospital">20</span>. The power line under the minimap shows what you draw against what you supply, and each build button shows what its Building would add. The line turns red and says "short" when you draw more than you supply, and you hear "Power is running short" once as it happens. While you are short of power your HQ builds and your Buildings train at half speed, and your Turrets fire half as often; your Units are not slowed and nothing is cancelled. Build another Power Plant, or sell a Building that draws, and everything is back to full speed at once. A damaged Power Plant supplies as much as a whole one, and a destroyed one supplies nothing. You cannot see the other Player's power.</p>
+
+<h3>Walls</h3>
+<p>A Wall costs <span data-stat="wall.cost">50</span> Credits, takes one Cell and has <span data-stat="wall.maxHp">300</span> health. It blocks every Unit, yours as well, so leave a gap where you want a gate; shots pass over it. Walls side by side are drawn joined. With a Wall on the cursor, click to place that one, or hold the mouse button on the first Cell, drag along a row or column and let go on the last to lay a straight line; a slanted drag keeps to whichever of the two it runs farther along. The first Wall is the one the HQ built, and each further Wall is paid for as it goes down. While you drag, every Cell of the line shows green where a Wall will be placed, red from the first Cell that cannot take one and amber from the first your Credits do not reach, and the bottom of the Map says how many Walls go down and what they cost. The line stops at the first red or amber Cell and you pay only for the Walls placed. Right-click or <kbd>Esc</kbd> while dragging lays nothing. A Wall may stand up to <span data-stat="wall.placementGap">6</span> Cells from one of your other Buildings, but nothing can be placed by counting from a Wall, so a line of them does not carry your base across the Map. Units and Turrets do not fire at a Wall by themselves: right-click one to attack it. A Wall draws no power, a Mechanic Repairs it, and you can sell it like any Building. A Player whose only Buildings left are Walls has lost.</p>
 
 <h3>Units</h3>
 <div class="table-wrap"><table>
   <thead><tr><th>Unit</th><th>Trained at</th><th class="num">Credits</th><th>What it does</th></tr></thead>
   <tbody>
-    <tr><td>Rifleman</td><td>Barracks</td><td class="num" data-stat="rifleman.cost">100</td><td>The armed Infantry Unit.</td></tr>
+    <tr><td>Rifleman</td><td>Barracks</td><td class="num" data-stat="rifleman.cost">100</td><td>Armed Infantry. Its rifle does the same damage to whatever it hits.</td></tr>
+    <tr><td>Rocket Gunner</td><td>Barracks</td><td class="num" data-stat="rocketGunner.cost">250</td><td>Fragile Infantry with a slow launcher. Its rocket does full damage to Vehicles, three quarters to Buildings and a quarter to Infantry.</td></tr>
     <tr><td>Medic</td><td>Hospital</td><td class="num" data-stat="medic.cost">200</td><td>Unarmed. Heals other Infantry.</td></tr>
     <tr><td>Mechanic</td><td>Vehicle Factory</td><td class="num" data-stat="mechanic.cost">300</td><td>Unarmed Infantry. Repairs Vehicles and Buildings.</td></tr>
     <tr><td>Raider</td><td>Vehicle Factory</td><td class="num" data-stat="raider.cost">300</td><td>A fast armed Vehicle.</td></tr>
@@ -96,7 +114,7 @@
 <div class="table-wrap"><table>
   <thead><tr><th>Key</th><th>What it does</th></tr></thead>
   <tbody>
-    <tr><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> <kbd>B</kbd> <kbd>N</kbd></td><td>Press the side panel's buttons, top to bottom.</td></tr>
+    <tr><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> <kbd>B</kbd> <kbd>N</kbd> <kbd>,</kbd></td><td>Press the side panel's buttons, top to bottom.</td></tr>
     <tr><td><kbd>1</kbd> to <kbd>9</kbd></td><td>Select a Control Group.</td></tr>
     <tr><td><kbd>Shift</kbd> + <kbd>1</kbd> to <kbd>9</kbd></td><td>Save the selected Units as that Control Group.</td></tr>
     <tr><td><kbd>A</kbd>, then left-click</td><td>Attack-move: the Units go there and stop to fight any enemy that comes into range on the way.</td></tr>

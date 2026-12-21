@@ -31,6 +31,14 @@ describe("sounds for presentation events", () => {
     ]);
   });
 
+  it("plays a rocket's launch where it was fired from, and its own hit, not a bullet's, where it is seen to land", () => {
+    expect(soundsForEvent(shot("rocketLauncher", false))).toEqual([{ name: "rocketLauncher", at: from }]);
+    expect(soundsForEvent(shot("rocketLauncher", true))).toEqual([
+      { name: "rocketLauncher", at: from },
+      { name: "rocketHit", at: to },
+    ]);
+  });
+
   it("plays an impact where a shot from out of sight lands", () => {
     expect(soundsForEvent({ kind: "impact", at })).toEqual([{ name: "impact", at }]);
   });
@@ -101,6 +109,11 @@ describe("the alert a presentation event raises", () => {
     // The same events seen from the other chair.
     expect(alertForEvent(unit(1), 1)).toEqual({ kind: "unitFallen" });
     expect(alertForEvent(building(0), 1)).toBeNull();
+  });
+
+  it("tells the person that power is running short, with the words alone and no effect on top", () => {
+    expect(alertForEvent({ kind: "powerShort" }, 0)).toEqual({ kind: "powerShort" });
+    expect(soundsForEvent({ kind: "powerShort" })).toEqual([]);
   });
 
   it("says nothing for Units getting into and out of a Troop Carrier", () => {

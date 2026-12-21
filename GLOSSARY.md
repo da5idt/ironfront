@@ -13,7 +13,7 @@ One side in a Match, controlled either by the person playing or by the Computer 
 _Avoid_: Team, faction, army, side
 
 **Computer Opponent**:
-The Player whose decisions are made by the game.
+The Player whose decisions are made by the game. It never sends a wave at a Wall: a wave is sent at Buildings that count toward Victory, and attacks a Wall only when its Attack-move ended short and the Opponent has seen no way round, then goes on once one is down.
 _Avoid_: AI, bot, enemy, CPU
 
 **Parking Cell**:
@@ -73,7 +73,7 @@ What a Troop Carrier is on from when it sets off on a move or an Attack-move unt
 _Avoid_: Trip, journey, leg, run
 
 **Victory**:
-The end of a Match when the other Player has no Buildings left.
+The end of a Match when the other Player has no Buildings left. Walls do not count: a Player whose only Buildings left are Walls has lost.
 _Avoid_: Win condition
 
 ## The map
@@ -117,7 +117,7 @@ _Avoid_: Construction yard, base, command center
 The Building where Harvesters unload Ore for Credits.
 
 **Barracks**:
-The Building that trains Riflemen.
+The Building that trains Riflemen and Rocket Gunners.
 
 **Vehicle Factory**:
 The Building that trains Raiders, Harvesters, Mechanics, Troop Carriers and Tanks.
@@ -135,9 +135,21 @@ _Avoid_: Infirmary, clinic, med bay, field hospital
 A Building the HQ builds that supplies Power. It trains nothing and is unarmed.
 _Avoid_: Generator, reactor, power station
 
+**Wall**:
+A cheap Building of one Cell that the HQ builds to close a gap. It blocks every Unit, its own Player's too, and shots pass over it. It differs from other Buildings in five ways, each a number in the tuning file (`BUILDING_TRAITS`) and none a list of kinds: it does not count toward Victory; Units and Turrets never pick it as a target by themselves, though an attack Command on it works; no other Building may be placed by counting its gap from a Wall; a Wall itself may be placed farther from an own Building that is not a Wall than other Buildings may; and it is laid in a Wall line. It neither supplies nor draws Power, trains nothing and is unarmed. In every other way it is a Building: a Mechanic Repairs it, it can be sold, and under Fog of War it shows as last seen. Walls of one Player in Cells that touch along a side are drawn joined.
+_Avoid_: Fence, barrier, barricade, fortification, sandbags
+
+**Wall line**:
+Several Walls placed by one place Command that names a start Cell and an end Cell. The line runs from the start along its row or its column, whichever the end is farther along (the row when it is as far along both). The first Wall is the one the HQ built and is paid for already; each further Wall costs a Wall's price when it is placed. The line stops at the first Cell that cannot take a Wall or cannot be paid for, and nothing is placed beyond it, so a line is always one unbroken run. When the first Cell cannot take a Wall the Command is rejected and nothing is placed or charged. A start and end in one Cell is a line of one. The preview of a line is worked out by the same rule from the Player's view alone, so the Command lays less than was shown only where a Building the Player has not seen stands on the line.
+_Avoid_: Wall drag, wall run, chain, segment (a Wall of the line is a Wall)
+
 **Power**:
-What a Player's Buildings need to work. Each Building kind either **supplies** Power (the HQ a little, a Power Plant a lot), **draws** it, or does neither (tuning: `POWER`). A Player's **supply** and **draw** are the sums over its Buildings standing at that moment, never stored, and a Building's health changes neither. A Player is **short of power** while its draw is more than its supply; level is not short. A Player's view carries its own supply and draw and nothing of the other Player's.
+What a Player's Buildings need to work. Each Building kind either **supplies** Power (the HQ a little, a Power Plant a lot), **draws** it, or does neither (tuning: `POWER`). A Player's **supply** and **draw** are the sums over its Buildings standing at that moment, never stored, and a Building's health changes neither. A Player is **short of power** while its draw is more than its supply; level is not short. While a Player is short of power its HQ's production and every one of its training queues get half a Tick's work done each Tick, so a Building or a Unit takes twice the Ticks, and its Turrets take twice their reload (tuning: `SHORT_OF_POWER.workShare`); its Units are not slowed, nothing switches off and nothing is cancelled or refunded, and all of it runs at full speed again from the Tick the Player has enough. Its owner hears of it once, on the change from enough to short. The Computer Opponent keeps itself out of it: a Power Plant comes before any Building that would leave it short, and before anything else when it is short. A Player's view carries its own supply and draw and nothing of the other Player's.
 _Avoid_: Energy, electricity, low power, brownout, capacity (for supply), load or usage (for draw)
+
+**Prerequisite**:
+A Building a Player must own before it may start a Building of some kind or train a Unit of some kind, as one table in the Simulation says (`PREREQUISITES`): the Vehicle Factory needs a Refinery and a Power Plant, the Turret and the Hospital need a Barracks, and the Rocket Gunner needs a Vehicle Factory; every other kind needs only what it always did, the HQ for a Building and its training Building for a Unit. A kind that lacks one is **locked**: its Command is rejected with the missing Building named, and its button is greyed and reads what it needs. It is asked only when the Command is given and goes by the Buildings standing then, of any health: a kind locks again when the Building it needs is destroyed or sold, and a Building already in production or a Unit already in a queue finishes all the same. A Player's view lists what is locked for that Player and nothing of the other Player's.
+_Avoid_: Tech tree, requirement, dependency, unlock (as a noun), tech level
 
 ## Units
 
@@ -145,7 +157,7 @@ _Avoid_: Energy, electricity, low power, brownout, capacity (for supply), load o
 Anything a Player trains that moves. Every Unit kind is either Infantry or a Vehicle.
 
 **Infantry**:
-The class of Units that go on foot: the Rifleman, the Medic and the Mechanic. It names the class, never one kind of Unit.
+The class of Units that go on foot: the Rifleman, the Rocket Gunner, the Medic and the Mechanic. It names the class, never one kind of Unit.
 _Avoid_: Foot soldiers, footmen, grunts
 
 **Vehicle**:
@@ -153,8 +165,12 @@ The class of Units that drive: the Raider, the Harvester, the Troop Carrier and 
 _Avoid_: Machine, mech, car
 
 **Rifleman**:
-The armed Infantry Unit, trained at the Barracks.
+An armed Infantry Unit, trained at the Barracks, whose rifle does the same damage to whatever it hits.
 _Avoid_: Soldier, trooper; "infantry" for this one kind (Infantry is the whole class)
+
+**Rocket Gunner**:
+A fragile armed Infantry Unit, trained at the Barracks, with a launcher that reloads slowly. Its rocket does full damage to Vehicles, three quarters to Buildings and a quarter to Infantry, so a Rifleman beats it. It is Infantry in every rule: it Boards, is Healed and joins Control Groups.
+_Avoid_: Rocket soldier, rocketeer, bazooka, grenadier, anti-tank infantry
 
 **Medic**:
 An unarmed Infantry Unit, trained at the Hospital, that Heals other Infantry, never itself. It never fires, and an Attack-move is a plain move for it.

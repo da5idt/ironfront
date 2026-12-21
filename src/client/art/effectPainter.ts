@@ -2,6 +2,7 @@ import { PLAYER_IDS, type PlayerId, TICKS_PER_SECOND, UNIT_STATS, type UnitKind 
 import type { Effect, Mark } from "../presentation";
 import { ART } from "./artPalette";
 import { FACINGS } from "./buildingArt";
+import { hash2 } from "./hash";
 import {
   type BlastName,
   BLASTS,
@@ -12,6 +13,7 @@ import {
   HEAL_PX,
   firesShells,
   impactBlast,
+  isRocket,
   MARK_FADE_SECONDS,
   MUZZLE_FRAMES,
   MUZZLE_PX,
@@ -40,7 +42,7 @@ import { ART_CELL_PX } from "./terrainArt";
 // picture is painted once at startup into a strip of frames; drawing one copies
 // a square of its strip, so a big fight costs a few hundred small copies.
 
-const WEAPONS: readonly Weapon[] = ["rifle", "raiderGun", "turretCannon", "tankCannon"];
+const WEAPONS: readonly Weapon[] = ["rifle", "raiderGun", "turretCannon", "tankCannon", "rocketLauncher"];
 /** The kinds that leave a wreck: read from the class, so a new Vehicle gets its wreck without a change here. */
 const VEHICLES = (Object.keys(UNIT_STATS) as UnitKind[]).filter((kind) => UNIT_STATS[kind].class === "vehicle");
 const U = ART_CELL_PX;
@@ -48,7 +50,7 @@ const U = ART_CELL_PX;
 /** How many steps a mark's fade-out takes: whole steps suit the pixel look better than a smooth fade. */
 const FADE_STEPS = 6;
 /** How much of its flight a tracer's streak covers, by weapon: the rifle's is a short dash, the cannon's a shell. */
-const STREAK_PX: Readonly<Record<Weapon, number>> = { rifle: 6, raiderGun: 8, turretCannon: 3, tankCannon: 4 };
+const STREAK_PX: Readonly<Record<Weapon, number>> = { rifle: 6, raiderGun: 8, turretCannon: 3, tankCannon: 4, rocketLauncher: 4 };
 /** How strongly the line a round has flown still shows behind it, so the eye can follow who shot whom. */
 const WAKE_ALPHA = 0.3;
 
@@ -214,6 +216,44 @@ export class EffectPainter {
   }
 
   /**
+   * A rocket on its way: a pale body with a bright nose, a short flame behind
+   * it, and a ragged trail of smoke back to the launcher that hangs for the
+   * whole flight. `from`, `tail`, `head` and `limit` are distances along the
+   * flight in art pixels; nothing is drawn past `limit`, where Fog of War begins.
+   */
+  private drawRocket(
+    art: CanvasRenderingContext2D,
+    ax: number,
+    ay: number,
+    ux: number,
+    uy: number,
+    from: number,
+    tail: number,
+    head: number,
+    limit: number,
+  ): void {
+    const flameFrom = Math.max(from, tail - ROCKET_FLAME_PX);
+    art.fillStyle = ART.smoke[3];
+    for (let d = from; d < Math.min(flameFrom, limit); d++) {
+      // Thinner the farther back, and a pixel to one side or the other, so the trail drifts and is no ruled line.
+      const drift = Math.round((hash2(Math.floor(ax + d), Math.floor(ay), 31) - 0.5) * 2);
+      art.globalAlpha = 0.25 + 0.4 * ((d - from) / Math.max(1, flameFrom - from));
+      art.fillRect(Math.round(ax + ux * d - uy * drift), Math.round(ay + uy * d + ux * drift), 1, 1);
+    }
+    art.globalAlpha = 1;
+    for (let d = flameFrom; d < Math.min(tail, limit); d++) {
+      art.fillStyle = tail - d < 1.5 ? ART.fire[2] : ART.fire[1];
+      art.fillRect(Math.round(ax + ux * d), Math.round(ay + uy * d), 1, 1);
+    }
+    for (let d = tail; d <= head; d++) {
+      art.fillStyle = head - d < 1 ? ART.launcher.nose : ART.launcher.tube;
+      const px = Math.round(ax + ux * d);
+      const py = Math.round(ay + uy * d);
+      art.fillRect(px - 1, py - 1, 2, 2);
+    }
+  }
+
+  /**
    * A bright streak flying from the barrel to the target: a few pixels, drawn
    * straight into the layer. Nothing is drawn past `seen` of the way there.
    */
@@ -235,6 +275,10 @@ export class EffectPainter {
     const tail = Math.max(from, flown - streak);
     const ax = e.at.x * U;
     const ay = e.at.y * U;
+    if (isRocket(weapon)) {
+      this.drawRocket(art, ax, ay, ux, uy, from, Math.max(from, flown - streak), head, limit);
+      return;
+    }
     const shell = firesShells(weapon);
     // The cannon's shell trails smoke all the way back to the gun; a bullet leaves a faint bright wake.
     art.globalAlpha = shell ? 0.5 : WAKE_ALPHA;
@@ -259,6 +303,9 @@ export class EffectPainter {
     }
   }
 }
+
+/** How far behind a rocket its flame reaches, in art pixels. */
+const ROCKET_FLAME_PX = 3;
 
 /** A Rifleman facing left of straight up or down falls to the left, so the fallen do not all lie the same way. */
 function fallsLeft(facing: number): boolean {

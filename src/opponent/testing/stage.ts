@@ -29,12 +29,32 @@ export const PLENTY = 20_000;
 export const BUILD_ORDER_DONE: readonly BuildingKind[] = ["barracks", "refinery", "vehicleFactory", "turret"];
 
 /**
+ * Where `base` puts the two Power Plants a staged base comes with, on a Map
+ * of 40 by 40 Cells: along the bottom edge, far from the base, from the rally
+ * point and from the other Player, so they are in nobody's way or sight.
+ */
+export const POWER_SITES: readonly CellPos[] = [
+  { x: 12, y: 37 },
+  { x: 16, y: 37 },
+];
+
+/**
  * A Match on `map` (an open one of 40 by 40 Cells unless given) with these
  * Buildings added to Player 0's starting HQ and Refinery, one on each of `sites` in turn.
+ * It also gets a Power Plant on each of `powerSites`: two unless given, which
+ * supply more than a finished build order and a Hospital draw, so the Opponent
+ * has no Power Plant to build first and a test is about power only when it
+ * stages its own (or none, with an empty list).
  */
-export function base(extra: readonly BuildingKind[], sites: readonly CellPos[], map: MapDef = openMap(40, 40)): Match {
+export function base(
+  extra: readonly BuildingKind[],
+  sites: readonly CellPos[],
+  map: MapDef = openMap(40, 40),
+  powerSites: readonly CellPos[] = POWER_SITES,
+): Match {
   const match = createMatch(map, 1);
   extra.forEach((kind, i) => addTestBuilding(match, 0, kind, sites[i]!));
+  for (const at of powerSites) addTestBuilding(match, 0, "powerPlant", at);
   advanceTick(match);
   return match;
 }

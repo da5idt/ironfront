@@ -23,8 +23,15 @@ export { TROOP_CARRIER, passengerRoom, isTroopCarrier, isInfantry } from "./tuni
 export { UNIT_STATS, BUILDING_STATS, isArmed, ECONOMY, PLACEMENT, TRAINING, OPPONENT, TICKS_PER_SECOND } from "./tuning";
 export { createRng, nextFloat, nextInt } from "./rng";
 export type { Rng } from "./rng";
-export { powerSupply, powerDraw } from "./tuning";
+export { powerSupply, powerDraw, laidInLines } from "./tuning";
 export type { PowerView } from "./power";
+export { PREREQUISITES } from "./prerequisites";
+export type { LockedView } from "./prerequisites";
 export { TRAINS } from "./training";
 export type { TrainingView } from "./training";
-export { canPlaceBuilding } from "./placement";
+export { canPlaceBuilding, planBuildingLine } from "./placement";
+export type { LinePlan, LineCell, LineCellState } from "./placement";
+export { buildingTraits } from "./tuning";
+export type { BuildingTraits } from "./tuning";
+export { findPath } from "./pathfinding";
+export type { Grid } from "./pathfinding";

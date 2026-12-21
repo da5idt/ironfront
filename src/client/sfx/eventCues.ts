@@ -1,4 +1,5 @@
 import type { PlayerId, Vec } from "../../sim";
+import { isRocket } from "../art/effectArt";
 import type { PresentationEvent } from "../presentation";
 import type { AlertEvent } from "./alertQueue";
 import type { SoundName } from "./recipes";
@@ -24,7 +25,9 @@ export function soundsForEvent(event: PresentationEvent): readonly SoundCue[] {
       // Each gun's sound is named after it.
       const shot: SoundCue = { name: event.weapon, at: event.from };
       // A round crosses the screen in a blink, so the impact is cued with the shot; the impact's own cap keeps a volley from piling up.
-      return event.landsInSight ? [shot, { name: "impact", at: event.to }] : [shot];
+      // A rocket lands with its own sound, which holds back until the rocket is there.
+      const hit: SoundName = isRocket(event.weapon) ? "rocketHit" : "impact";
+      return event.landsInSight ? [shot, { name: hit, at: event.to }] : [shot];
     }
     case "impact":
       return [{ name: "impact", at: event.at }];
@@ -50,6 +53,7 @@ export function soundsForEvent(event: PresentationEvent): readonly SoundCue[] {
       return [{ name: "unitTrained" }];
     // The alerts channel says it; an effect on top would only be noise.
     case "underAttack":
+    case "powerShort":
       return NO_SOUND;
   }
 }
@@ -74,6 +78,9 @@ export function alertForEvent(event: PresentationEvent, me: PlayerId): AlertEven
       return event.owner === me ? { kind: "unitFallen" } : null;
     case "buildingDestroyed":
       return event.owner === me ? { kind: "buildingLost" } : null;
+    // Only ever the Player's own: a view carries nobody else's power.
+    case "powerShort":
+      return { kind: "powerShort" };
     case "shotFired":
     case "impact":
     case "buildingPlaced":

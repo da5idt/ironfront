@@ -33,13 +33,13 @@ NODES = [
 
  ("camera", "Camera, layout", "input", 0, 1, 1, ["client/camera.ts", "client/layout.ts", "client/keys.ts"], "Camera and zoom maths, where the side panel and Map view sit on screen, and the one table of what each key does."),
  ("selection", "Selection", "input", 1, 1, 1, ["client/selection.ts", "client/controlGroups.ts", "client/commandChoice.ts", "client/attackMoveMode.ts", "client/placing.ts"], "Which Units are selected, Control Groups 1 to 9, what a right-click means, Attack-move and placing a finished Building."),
- ("panels", "Side panels", "input", 0, 2, 1, ["client/sidePanel.ts", "client/buildPanel.ts", "client/trainPanel.ts", "client/buttonPainter.ts", "client/buildPanelPainter.ts", "client/trainPanelPainter.ts", "client/selectedBuildingPainter.ts", "client/powerReadout.ts", "client/powerReadoutPainter.ts", "client/sellPanel.ts", "client/sellPanelPainter.ts"], "The HQ's build buttons, the train buttons and the Sell button: where they are, what a click means, and how they are drawn. Also the power line above them."),
+ ("panels", "Side panels", "input", 0, 2, 1, ["client/sidePanel.ts", "client/buildPanel.ts", "client/trainPanel.ts", "client/buttonPainter.ts", "client/buildPanelPainter.ts", "client/trainPanelPainter.ts", "client/selectedBuildingPainter.ts", "client/powerReadout.ts", "client/powerReadoutPainter.ts", "client/sellPanel.ts", "client/sellPanelPainter.ts", "client/lockedLabel.ts"], "The HQ's build buttons, the train buttons and the Sell button: where they are, what a click means, what a locked one reads, and how they are drawn. Also the power line above them."),
  ("minimap", "Minimap", "input", 1, 2, 1, ["client/minimap.ts", "client/minimapPainter.ts"], "Minimap maths and drawing. It is drawn from a Player view only, so it shows no more than the Player knows."),
  ("overlays", "Overlays", "input", 0, 3, 1, ["client/screenOverlay.ts", "client/screenOverlayPainter.ts", "client/help.ts", "client/helpPainter.ts", "client/unitMarkers.ts", "client/palette.ts"], "The Victory, defeat and Paused screens, the help screen, where selection brackets and health bars go, and the interface colours."),
 
  ("renderer", "Renderer", "draw", 2, 1, 1, ["client/renderer.ts"], "Draws a Player view every frame. It only reads and never changes the Match (ADR 0002)."),
  ("presentation", "Presentation", "draw", 3, 1, 1, ["client/presentation.ts"], "What the client shows that the Simulation knows nothing about: facings, animation, effects and the events sounds hang on (ADR 0003)."),
- ("buildingart", "Building art", "draw", 2, 2, 1, ["client/art/buildingArt.ts", "client/art/buildUp.ts", "client/art/buildingPainter.ts"], "The Buildings, painted in code, including a new Building rising from the ground."),
+ ("buildingart", "Building art", "draw", 2, 2, 1, ["client/art/buildingArt.ts", "client/art/buildUp.ts", "client/art/buildingPainter.ts", "client/art/wallJoins.ts"], "The Buildings, painted in code, including a new Building rising from the ground."),
  ("unitart", "Unit art", "draw", 3, 2, 1, ["client/art/unitArt.ts", "client/art/unitPainter.ts"], "The Units, painted in code in every facing and frame, and drawn from the sprite sheet."),
  ("effects", "Effects", "draw", 4, 2, 1, ["client/art/effectArt.ts", "client/art/effectPainter.ts", "client/art/markerPainter.ts"], "Blasts, muzzle flashes, wrecks, a Heal and a Repair at work, plus selection brackets and health bars in pixels."),
  ("worldart", "World art", "draw", 2, 3, 1, ["client/art/pixelWorld.ts", "client/art/terrainArt.ts", "client/art/oreArt.ts", "client/art/waterArt.ts", "client/art/fogArt.ts"], "The pixel world: ground, water shimmer, Ore and Fog of War edges at 12 art pixels per Cell."),
@@ -52,7 +52,7 @@ NODES = [
 
  ("opponent", "Opponent", "ai", 7, 1, 1, ["opponent/opponent.ts"], "The Computer Opponent. It reads only its own Player view, so Fog of War applies, and answers with Commands."),
  ("economy", "Economy", "ai", 7, 2, 1, ["opponent/economy.ts", "opponent/harvesting.ts", "opponent/buildSite.ts", "opponent/base.ts"], "What the Computer Opponent builds next and where, what it trains, and which Ore Fields its Harvesters dig."),
- ("army", "Army", "ai", 8, 2, 1, ["opponent/tactics.ts", "opponent/carrier.ts", "opponent/support.ts"], "Attack wave sizes, Troop Carriers at home, and where Medics and Mechanics wait."),
+ ("army", "Army", "ai", 8, 2, 1, ["opponent/tactics.ts", "opponent/carrier.ts", "opponent/support.ts", "opponent/walls.ts"], "Attack wave sizes, Troop Carriers at home, where Medics and Mechanics wait, and which Wall a wave breaks when it has seen no way round."),
 
  ("seam", "Simulation seam", "seam", 2, 4, 5, ["sim/index.ts"], "The Simulation's only public door (ADR 0002). Everything outside src/sim imports from here."),
 
@@ -74,6 +74,7 @@ NODES = [
  ("power", "Power", "rules", 2, 7, 1, ["sim/power.ts"], "What a Player's Buildings supply and draw, summed from the Buildings standing each time it is asked for."),
  ("movement", "Movement", "rules", 3, 7, 1, ["sim/movement.ts"], "Getting Units from one Cell to another. Harvest, attack and Attack-move reuse it to walk somewhere."),
  ("pathfinding", "Pathfinding", "rules", 4, 7, 1, ["sim/pathfinding.ts"], "Pure grid search: A* for routes and a nearest-Cells search for spreading a group out."),
+ ("prerequisites", "Prerequisites", "rules", 5, 7, 1, ["sim/prerequisites.ts"], "The one table of which Buildings a Player must own to start a Building or train a Unit, and what is locked for a Player now."),
 ]
 # Drawn as bars under the map. Nearly everything in the Simulation imports them, so their arrows are left off.
 BARS = [

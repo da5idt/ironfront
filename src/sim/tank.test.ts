@@ -61,9 +61,10 @@ describe("damage by target", () => {
     }
   });
 
-  it("gives every weapon that is not the Tank's a multiplier of 1 for each of the three", () => {
+  it("gives every weapon that is not the Tank's or the Rocket Gunner's a multiplier of 1 for each of the three", () => {
     const even = { infantry: 1, vehicle: 1, building: 1 };
-    for (const kind of Object.keys(UNIT_STATS) as UnitKind[]) if (kind !== "tank") expect(UNIT_STATS[kind].against).toEqual(even);
+    const uneven: readonly UnitKind[] = ["tank", "rocketGunner"];
+    for (const kind of Object.keys(UNIT_STATS) as UnitKind[]) if (!uneven.includes(kind)) expect(UNIT_STATS[kind].against).toEqual(even);
     for (const kind of Object.keys(BUILDING_STATS) as BuildingKind[]) expect(BUILDING_STATS[kind].against).toEqual(even);
   });
 });
@@ -120,6 +121,8 @@ describe("the Tank", () => {
     const match = stage();
     const factory = building(match, 0, "vehicleFactory", COL, ROW);
     setTestCredits(match, 0, 1000);
+    // A Power Plant, so the Vehicle Factory's draw does not leave the Player short of power and training at half speed.
+    addTestBuilding(match, 0, "powerPlant", { x: 0, y: 8 });
     expect(issueCommand(match, 0, { type: "train", buildingId: factory, kind: "tank" })).toEqual({ ok: true });
     expect(getPlayerView(match, 0).credits).toBe(100);
     const tanks = () => getPlayerView(match, 0).units.filter((u) => u.kind === "tank");

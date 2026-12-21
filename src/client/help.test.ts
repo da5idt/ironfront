@@ -31,10 +31,10 @@ describe("the key list on the help screen", () => {
     }
   });
 
-  it("lists N with the other menu keys, in the order of the buttons they press", () => {
+  it("lists N and the comma with the other menu keys, in the order of the buttons they press", () => {
     const menu = KEY_HELP.find((row) => row.codes.includes("KeyN"))!;
-    expect(menu.codes).toEqual(["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN"]);
-    expect(menu.keys).toBe("Z X C V B N");
+    expect(menu.codes).toEqual(["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "Comma"]);
+    expect(menu.keys).toBe("Z X C V B N ,");
     expect(menu.codes.map((code) => keyAction({ code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false }))).toEqual(
       menu.codes.map((_, index) => ({ type: "menuButton", index })),
     );
@@ -82,6 +82,13 @@ describe("the help screen's layout", () => {
     }
   });
 
+  it("says on the attack line that a Wall is only fired at when told to", () => {
+    // A line of the mouse list and not a note of its own: the shortest window has no room for one more line.
+    const attack = HELP_SECTIONS[1]!.rows.find((row) => row.keys === "Right-click an enemy")!;
+    expect(attack.does).toMatch(/^Attack it\./);
+    expect(attack.does).toMatch(/Wall/);
+  });
+
   it("explains power in a note under the lists, inside the panel and clear of every line", () => {
     expect(HELP_NOTES.some((note) => /^Power: /.test(note) && /Power Plant/.test(note) && /suppl/.test(note) && /draw/.test(note))).toBe(true);
     for (const screen of SCREENS) {
@@ -96,6 +103,10 @@ describe("the help screen's layout", () => {
         return note.rect.y + note.rect.height;
       }, lowest);
     }
+  });
+
+  it("says in a note what being short of power does", () => {
+    expect(HELP_NOTES.some((note) => /Short of power/.test(note) && /half speed/.test(note) && /Turrets/.test(note))).toBe(true);
   });
 
   it("sets the two lists side by side on a wide screen", () => {

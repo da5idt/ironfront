@@ -1,5 +1,5 @@
 import type { MatchState } from "./state";
-import { powerDraw, powerSupply } from "./tuning";
+import { powerDraw, powerSupply, SHORT_OF_POWER } from "./tuning";
 import type { PlayerId } from "./types";
 
 // Power: what a Player's Buildings supply and draw. It is worked out from the
@@ -24,4 +24,15 @@ export function powerView(m: MatchState, player: PlayerId): PowerView {
     draw += powerDraw(b.kind);
   }
   return { supply, draw, short: draw > supply };
+}
+
+/**
+ * How much of a Tick's work each Player's HQ, training Buildings and Turrets
+ * get done this Tick: all of it with enough power, a share of it when short.
+ * Asked for once by each per-Tick system that slows down, so it follows the
+ * Buildings standing on that Tick and nothing has to be told that power came back.
+ */
+export function workShares(m: MatchState): readonly [number, number] {
+  const share = (player: PlayerId): number => (powerView(m, player).short ? SHORT_OF_POWER.workShare : 1);
+  return [share(0), share(1)];
 }

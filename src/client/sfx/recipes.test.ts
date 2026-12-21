@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ROCKET_FLIGHT_SECONDS } from "../art/effectArt";
 import { type Layer, RECIPES, recipeDuration, SOUND_NAMES } from "./recipes";
 
 const frequencies = (layer: Layer): number[] => [layer.from, layer.to];
@@ -11,6 +12,8 @@ describe("sound recipes", () => {
         "raiderGun",
         "turretCannon",
         "tankCannon",
+        "rocketLauncher",
+        "rocketHit",
         "impact",
         "smallExplosion",
         "largeExplosion",
@@ -61,6 +64,18 @@ describe("sound recipes", () => {
         expect(hz).toBeLessThanOrEqual(12000);
       }
     }
+  });
+
+  it("gives the rocket a launch that rises, where every gun's shot falls, and a hit that waits for the rocket to land", () => {
+    const tone = (name: "rocketLauncher" | "rifle" | "raiderGun" | "turretCannon" | "tankCannon") =>
+      RECIPES[name].layers.find((layer) => layer.kind === "tone")!;
+    expect(tone("rocketLauncher").to).toBeGreaterThan(tone("rocketLauncher").from);
+    for (const gun of ["rifle", "raiderGun", "turretCannon", "tankCannon"] as const) expect(tone(gun).to).toBeLessThan(tone(gun).from);
+    // The hit is cued with the shot, as every impact is, and the rocket is still in the air then.
+    expect(Math.min(...RECIPES.rocketHit.layers.map((layer) => layer.start))).toBeCloseTo(ROCKET_FLIGHT_SECONDS, 5);
+    expect(RECIPES.rocketHit).not.toEqual(RECIPES.impact);
+    // Lower and longer than a bullet's tick.
+    expect(recipeDuration(RECIPES.rocketHit) - ROCKET_FLIGHT_SECONDS).toBeGreaterThan(recipeDuration(RECIPES.impact));
   });
 
   it("keeps interface sounds brief so they never trail behind the click", () => {

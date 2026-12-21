@@ -83,6 +83,7 @@ describe("what each Building supplies and draws", () => {
       ["turret", 0, 20],
       ["hospital", 0, 20],
       ["powerPlant", 100, 0],
+      ["wall", 0, 0],
     ]);
   });
 });
@@ -190,14 +191,5 @@ describe("a Player's power", () => {
     // Nowhere else in the view is there a power number: the one place that names power is the Player's own.
     const { power: _own, ...rest } = view;
     expect(JSON.stringify(rest)).not.toMatch(/"(power|supply|draw|short)"/);
-  });
-
-  it("changes nothing yet when short: the HQ still builds at full speed", () => {
-    const match = createMatch(openMap(30, 30), 1);
-    addTestBuilding(match, 0, "vehicleFactory", { x: 8, y: 0 });
-    expect(power(match).short).toBe(true);
-    issueCommand(match, 0, { type: "startBuilding", kind: "barracks" });
-    run(match, BUILDING_STATS.barracks.buildTicks);
-    expect(getPlayerView(match, 0).production).toEqual({ kind: "barracks", progress: 1, ready: true });
   });
 });

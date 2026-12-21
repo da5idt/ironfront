@@ -29,13 +29,20 @@ describe("menu keys", () => {
   });
 
   it("are shown as their letters on the buttons a key reaches, and on no button past them", () => {
-    expect([0, 1, 2, 3, 4, 5].map(menuKeyLabel)).toEqual(["Z", "X", "C", "V", "B", "N"]);
+    expect([0, 1, 2, 3, 4, 5, 6].map(menuKeyLabel)).toEqual(["Z", "X", "C", "V", "B", "N", ","]);
     expect(menuKeyLabel(ALL_KEY_CODES.filter((code) => keyAction(press(code))?.type === "menuButton").length)).toBeNull();
   });
 
   it("N presses the sixth button, the Power Plant's in the HQ's menu", () => {
     expect(keyAction(press("KeyN"))).toEqual({ type: "menuButton", index: 5 });
     expect(HQ_BUILDS[5]).toBe("powerPlant");
+  });
+
+  it("the comma key presses the seventh button, the Wall's in the HQ's menu", () => {
+    expect(keyAction(press("Comma"))).toEqual({ type: "menuButton", index: 6 });
+    expect(HQ_BUILDS[6]).toBe("wall");
+    // M, the key before it on the row, is mute and stays so.
+    expect(keyAction(press("KeyM"))).toEqual({ type: "muteAll" });
   });
 
   it("reach every button of the longest menu, the HQ's", () => {
