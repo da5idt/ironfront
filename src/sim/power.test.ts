@@ -31,7 +31,7 @@ describe("the Power Plant", () => {
   });
 
   it("is the sixth thing the HQ builds, after the five it built before", () => {
-    expect(HQ_BUILDS).toEqual(["refinery", "barracks", "vehicleFactory", "turret", "hospital", "powerPlant"]);
+    expect(HQ_BUILDS.slice(0, 6)).toEqual(["refinery", "barracks", "vehicleFactory", "turret", "hospital", "powerPlant"]);
   });
 
   it("is built and placed by either Player like any Building", () => {

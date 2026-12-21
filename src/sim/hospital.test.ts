@@ -15,7 +15,7 @@ describe("the Hospital", () => {
   });
 
   it("is the fifth thing the HQ builds, after the four it built before", () => {
-    expect(HQ_BUILDS).toEqual(["refinery", "barracks", "vehicleFactory", "turret", "hospital"]);
+    expect(HQ_BUILDS.slice(0, 5)).toEqual(["refinery", "barracks", "vehicleFactory", "turret", "hospital"]);
   });
 
   it("is built and placed by either Player like any Building", () => {
