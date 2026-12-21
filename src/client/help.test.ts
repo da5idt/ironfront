@@ -31,6 +31,11 @@ describe("the key list on the help screen", () => {
     }
   });
 
+  it("names the Control Group keys from the first group to the last", () => {
+    expect(KEY_HELP.filter((row) => row.codes.includes("Digit1")).map((row) => row.keys)).toEqual(["1 to 9", "Shift + 1 to 9"]);
+    expect(KEY_HELP.find((row) => row.codes.includes("Digit9"))?.codes).toHaveLength(9);
+  });
+
   it("is shown beside what the mouse does", () => {
     expect(HELP_SECTIONS.map((section) => section.heading)).toEqual(["Keys", "Mouse"]);
     expect(HELP_SECTIONS[0]!.rows.map((row) => row.keys)).toEqual(KEY_HELP.map((row) => row.keys));

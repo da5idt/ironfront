@@ -1,4 +1,5 @@
 import type { Size } from "./camera";
+import { FIRST_GROUP, LAST_GROUP } from "./controlGroups";
 import { HELP_KEY_LABEL } from "./keys";
 import type { Rect } from "./layout";
 
@@ -7,14 +8,20 @@ import type { Rect } from "./layout";
 // draws from it and main.ts opens and closes it. The key lines are checked
 // against the key table in keys.ts by help.test.ts, so the two stay in step.
 
-/** One line of the key list: the key codes it explains, as keys.ts names them, how they are shown, and what they do. */
-export interface KeyHelp {
-  readonly codes: readonly string[];
+/** One line as it is listed: what to press or do, and what that does. */
+export interface HelpLine {
   readonly keys: string;
   readonly does: string;
 }
 
-const GROUP_CODES = ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9"];
+/** One line of the key list, with the key codes it explains, as keys.ts names them. */
+export interface KeyHelp extends HelpLine {
+  readonly codes: readonly string[];
+}
+
+/** The Control Group keys, from the same first and last group the key table uses. */
+const GROUP_CODES = Array.from({ length: LAST_GROUP - FIRST_GROUP + 1 }, (_, i) => `Digit${FIRST_GROUP + i}`);
+const GROUP_KEYS = `${FIRST_GROUP} to ${LAST_GROUP}`;
 
 export const KEY_HELP: readonly KeyHelp[] = [
   {
@@ -22,8 +29,8 @@ export const KEY_HELP: readonly KeyHelp[] = [
     keys: "Z X C V B",
     does: "Press the side panel's buttons, top to bottom.",
   },
-  { codes: GROUP_CODES, keys: "1 to 9", does: "Select a Control Group. Twice quickly: look at it." },
-  { codes: GROUP_CODES, keys: "Shift + 1 to 9", does: "Save the selected Units as that Control Group." },
+  { codes: GROUP_CODES, keys: GROUP_KEYS, does: "Select a Control Group. Twice quickly: look at it." },
+  { codes: GROUP_CODES, keys: `Shift + ${GROUP_KEYS}`, does: "Save the selected Units as that Control Group." },
   { codes: ["KeyA"], keys: "A, then left-click", does: "Attack-move there, fighting enemies on the way." },
   { codes: ["KeyS"], keys: "S", does: "Stop the selected Units." },
   { codes: ["KeyU"], keys: "U", does: "Unload the selected Troop Carriers." },
@@ -32,21 +39,16 @@ export const KEY_HELP: readonly KeyHelp[] = [
   { codes: ["KeyP"], keys: "P", does: "Pause." },
   { codes: ["Escape"], keys: "Esc", does: "Back out of placing or an Attack-move, or pause." },
   { codes: ["KeyM"], keys: "M", does: "Mute all sound." },
-  { codes: ["KeyH"], keys: "H", does: "Show or hide this help." },
+  { codes: ["KeyH"], keys: HELP_KEY_LABEL, does: "Show or hide this help." },
 ];
 
-/** One line as it is listed: what to press or do, and what that does. */
-export interface HelpLine {
-  readonly keys: string;
-  readonly does: string;
-}
-
 const MOUSE_HELP: readonly HelpLine[] = [
-  { keys: "Left-click a Unit", does: "Select it. Shift adds or takes away." },
+  { keys: "Left-click your Unit", does: "Select it. Shift adds or takes away." },
   { keys: "Drag a box", does: "Select your Units inside it." },
-  { keys: "Double-click a Unit", does: "Select your Units of that kind on screen." },
-  { keys: "Left-click your Building", does: "Select it, to train Units or set a rally point." },
+  { keys: "Double-click your Unit", does: "Select your Units of that kind on screen." },
+  { keys: "Left-click your Building", does: "Select it, to train Units there." },
   { keys: "Right-click the ground", does: "Move the selected Units there." },
+  { keys: "The same, with a Building selected", does: "Set its rally point there." },
   { keys: "Right-click an enemy", does: "Attack it." },
   { keys: "Right-click Ore", does: "Send the selected Harvesters to harvest it." },
   { keys: "Right-click your hurt Unit or Building", does: "The selected Medics or Mechanics Tend it." },
