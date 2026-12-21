@@ -13,7 +13,7 @@ One side in a Match, controlled either by the person playing or by the Computer 
 _Avoid_: Team, faction, army, side
 
 **Computer Opponent**:
-The Player whose decisions are made by the game.
+The Player whose decisions are made by the game. It never sends a wave at a Wall: a wave is sent at Buildings that count toward Victory, and attacks a Wall only when its Attack-move ended short and the Opponent has seen no way round, then goes on once one is down.
 _Avoid_: AI, bot, enemy, CPU
 
 **Parking Cell**:

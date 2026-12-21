@@ -52,7 +52,7 @@ NODES = [
 
  ("opponent", "Opponent", "ai", 7, 1, 1, ["opponent/opponent.ts"], "The Computer Opponent. It reads only its own Player view, so Fog of War applies, and answers with Commands."),
  ("economy", "Economy", "ai", 7, 2, 1, ["opponent/economy.ts", "opponent/harvesting.ts", "opponent/buildSite.ts", "opponent/base.ts"], "What the Computer Opponent builds next and where, what it trains, and which Ore Fields its Harvesters dig."),
- ("army", "Army", "ai", 8, 2, 1, ["opponent/tactics.ts", "opponent/carrier.ts", "opponent/support.ts"], "Attack wave sizes, Troop Carriers at home, and where Medics and Mechanics wait."),
+ ("army", "Army", "ai", 8, 2, 1, ["opponent/tactics.ts", "opponent/carrier.ts", "opponent/support.ts", "opponent/walls.ts"], "Attack wave sizes, Troop Carriers at home, where Medics and Mechanics wait, and which Wall a wave breaks when it has seen no way round."),
 
  ("seam", "Simulation seam", "seam", 2, 4, 5, ["sim/index.ts"], "The Simulation's only public door (ADR 0002). Everything outside src/sim imports from here."),
 

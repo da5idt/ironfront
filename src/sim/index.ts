@@ -31,3 +31,7 @@ export { TRAINS } from "./training";
 export type { TrainingView } from "./training";
 export { canPlaceBuilding, planBuildingLine } from "./placement";
 export type { LinePlan, LineCell, LineCellState } from "./placement";
+export { buildingTraits } from "./tuning";
+export type { BuildingTraits } from "./tuning";
+export { findPath } from "./pathfinding";
+export type { Grid } from "./pathfinding";

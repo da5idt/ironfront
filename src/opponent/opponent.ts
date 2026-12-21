@@ -24,6 +24,7 @@ import { createCarrierMemory, driveToParking, isParked, ownCarriers, parkCommand
 import { buildCommands, rallyCommands, rallyPoint, trainCommands, type WaveNeeds } from "./economy";
 import { type DangerMemory, harvestCommands, type PassedOver, rememberDanger } from "./harvesting";
 import { createMedicMemory, createTendMemory, medicCommands, tendCommands } from "./support";
+import { drawsFire, enemyTargets, enemyWall, wallInTheWay } from "./walls";
 import { DEFEND_RADIUS, distanceTo, distanceToCell, nearest, STUCK_THINKS, waveReady, waveThreshold } from "./tactics";
 
 // The Computer Opponent. It plays by the person's rules: it reads only its own
@@ -120,6 +121,8 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
   const unreachable = new Set<number>();
   /** Set once nothing near home is left to explore, so the Map isn't scanned every think. */
   let homeExplored = false;
+  /** The Walls a wave has been set on and that stood at the last think. */
+  const breaching = new Set<EntityId>();
   const danger: DangerMemory = new Map();
   const fields = new Map<EntityId, CellPos>();
   const passedOver: PassedOver = new Map();
@@ -288,7 +291,7 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
    * many of the wave's Riflemen as it holds Board it first.
    */
   function attack(view: PlayerView, army: readonly UnitView[]): Command[] {
-    const hasTarget = view.buildings.some((b) => b.owner !== playerId);
+    const hasTarget = enemyTargets(view).length > 0;
     const commands = !wave && hasTarget ? launch(view, withRole(army, "home")) : [];
     if (!wave) return commands;
     const inWave = withRole(army, "wave");
@@ -443,23 +446,39 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
    *
    * An Attack-move ends where the Unit arrives, which can be short of a
    * Building's walls: a Unit standing with nothing in range is told to attack
-   * the Building itself.
+   * the Building itself, or, when the Player has seen no way to it, to attack
+   * the Wall that stands in the way; once a Wall the wave was set on is down,
+   * the wave goes on by Attack-move.
    */
   function waveCommands(view: PlayerView, units: readonly UnitView[]): Command[] {
-    const enemyBuildings = view.buildings.filter((b) => b.owner !== playerId);
+    const enemyBuildings = enemyTargets(view);
+    // One Wall down is a way in for the whole wave: nobody goes on shooting at the Wall beside it.
+    const wayOpened = [...breaching].some((id) => !enemyWall(view, id));
+    if (wayOpened) breaching.clear();
     const turrets = enemyBuildings.filter((b) => b.kind === "turret");
     const goals = new Map<EntityId, BuildingView>();
     /** Units to send toward each goal by Attack-move, by the goal's id. */
     const advancing = new Map<EntityId, EntityId[]>();
     /** Units to set on each goal directly, by the goal's id. */
     const closingIn = new Map<EntityId, EntityId[]>();
+    /** Units to set on a Wall that stands in their way, by the Wall's id. */
+    const breaches = new Map<EntityId, EntityId[]>();
     for (const u of units) {
       const goal = nearest(turrets, u, TURRET_REACH) ?? nearest(enemyBuildings, u);
       if (!goal) continue;
       const n = notes.get(u.id)!;
+      const wall = enemyWall(view, n.target);
       const isNewGoal = goal.id !== n.target;
-      const standsIdle = n.still >= STUCK_THINKS && !hasEnemyInRange(view, u);
-      if (!isNewGoal && !standsIdle) continue;
+      const standsIdle = n.still >= STUCK_THINKS && !(wall ? inRange(view, u, wall.id) : hasEnemyInRange(view, u));
+      if (wall ? !wayOpened && !standsIdle : !isNewGoal && !standsIdle) continue;
+      const inTheWay = standsIdle ? wallInTheWay(view, u, goal) : null;
+      if (inTheWay) {
+        n.target = inTheWay.id;
+        n.still = 0;
+        breaching.add(inTheWay.id);
+        breaches.set(inTheWay.id, [...(breaches.get(inTheWay.id) ?? []), u.id]);
+        continue;
+      }
       n.target = goal.id;
       n.still = 0;
       goals.set(goal.id, goal);
@@ -470,7 +489,7 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
       const goal = goals.get(id)!;
       return { type: "attackMove", unitIds, target: cellBeside(view, goal) ?? { x: goal.x, y: goal.y } };
     });
-    const attacks = [...closingIn].map(([targetId, unitIds]): Command => ({ type: "attack", unitIds, targetId }));
+    const attacks = [...closingIn, ...breaches].map(([targetId, unitIds]): Command => ({ type: "attack", unitIds, targetId }));
     return [...attackMoves, ...attacks];
   }
 
@@ -483,7 +502,7 @@ export function createOpponent(playerId: PlayerId, seed: number): Opponent {
    */
   function scout(view: PlayerView, army: readonly UnitView[]): Command[] {
     const scouts = withRole(army, "scout");
-    const enemyKnown = view.buildings.some((b) => b.owner !== playerId);
+    const enemyKnown = enemyTargets(view).length > 0;
     if (enemyKnown && (homeExplored || !unexploredNearHome(view, unreachable, hqCentre(view)))) {
       homeExplored = true;
       scoutGoal = null;
@@ -553,16 +572,14 @@ function inRange(view: PlayerView, u: UnitView, targetId: EntityId): boolean {
 
 /** Whether an enemy Unit the Player can see, or an enemy Building it knows of, is within the Unit's weapon range. */
 function hasEnemyInRange(view: PlayerView, u: UnitView): boolean {
-  const enemies = [...view.units, ...view.buildings].filter((t) => t.owner !== view.playerId);
+  // A Wall in range is nothing the Unit shoots at by itself: beside one, it still stands idle.
+  const enemies = [...view.units, ...view.buildings.filter(drawsFire)].filter((t) => t.owner !== view.playerId);
   return enemies.some((t) => inRange(view, u, t.id));
 }
 
-/** The known enemy Building nearest `from`, remembered ones included. */
+/** The known enemy Building nearest `from` that a wave is sent at, remembered ones included. */
 function nearestEnemyBuilding(view: PlayerView, from: CellPos): BuildingView | null {
-  return nearest(
-    view.buildings.filter((b) => b.owner !== view.playerId),
-    from,
-  );
+  return nearest(enemyTargets(view), from);
 }
 
 /** A Cell `distance` from a Building, on the way back to `home`. */
