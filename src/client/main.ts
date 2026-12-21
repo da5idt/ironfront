@@ -47,7 +47,8 @@ import { present, type Presentation } from "./presentation";
 import { type Overlay, Renderer } from "./renderer";
 import { ATTACK_MOVE_HINT, attackMoveClick, type AttackMoveOutcome, canArmAttackMove } from "./attackMoveMode";
 import { groundTarget, rightClickCommands, unloadCommand } from "./commandChoice";
-import { backAction, keyAction, worksUnderScreen } from "./keys";
+import { helpHint, helpScreen } from "./help";
+import { backAction, keyAction, worksUnderHelp, worksUnderScreen } from "./keys";
 import { type ScreenOverlay, screenOverlay } from "./screenOverlay";
 import {
   boxSelect,
@@ -123,6 +124,15 @@ function cameraOnHq(): Camera {
 let camera: Camera = cameraOnHq();
 /** While paused the Simulation gets no Ticks; drawing and the camera carry on. */
 let paused = false;
+/** True while the help screen is up. The Match stands still under it, as under Paused, and resumes when it closes. */
+let helpOpen = false;
+/** Opening drops a box or a minimap drag in progress, whose mouse-up would otherwise land after the screen closed. */
+function setHelpOpen(open: boolean): void {
+  helpOpen = open;
+  if (!open) return;
+  drag = null;
+  minimapDrag = false;
+}
 
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
@@ -165,15 +175,21 @@ window.addEventListener("keydown", (e) => {
   if (e.repeat) return;
   // Only two clicks with no key press of the game's between them make a double-click (Shift alone is not one).
   if (action.type !== "scroll") lastUnitClick = null;
+  // The help screen hides the Map, so only the keys that close it, and mute, do anything while it is up.
+  if (helpOpen && !worksUnderHelp(action)) return;
   // Like a click, a key selects and commands nothing under a Victory, defeat or Paused screen.
   if (currentScreenOverlay() && !worksUnderScreen(action)) return;
   switch (action.type) {
     case "togglePause":
       paused = !paused;
       return;
+    case "toggleHelp":
+      setHelpOpen(!helpOpen);
+      return;
     case "back": {
-      const back = backAction(placing !== null, attackMoveArmed);
-      if (back === "cancelPlacement") placing = null;
+      const back = backAction(helpOpen, placing !== null, attackMoveArmed);
+      if (back === "closeHelp") setHelpOpen(false);
+      else if (back === "cancelPlacement") placing = null;
       else if (back === "cancelAttackMove") attackMoveArmed = false;
       else paused = !paused;
       return;
@@ -350,6 +366,11 @@ function placementPreview(): Overlay["placement"] {
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("mousedown", (e) => {
   const at = { x: e.clientX, y: e.clientY };
+  // Any click closes the help screen, and does nothing else.
+  if (helpOpen) {
+    setHelpOpen(false);
+    return;
+  }
   // A Victory, defeat or Paused screen takes every click: nothing is ordered from under it.
   const cover = currentScreenOverlay();
   if (cover) {
@@ -436,7 +457,7 @@ canvas.addEventListener(
     e.preventDefault();
     const at = { x: e.clientX, y: e.clientY };
     // Only over the Map: the wheel over the side panel and its minimap does nothing.
-    if (currentScreenOverlay() || !contains(layout.mapView, at.x, at.y)) return;
+    if (helpOpen || currentScreenOverlay() || !contains(layout.mapView, at.x, at.y)) return;
     const wheel = wheelZoomStep(e.deltaY, lastWheel, performance.now());
     lastWheel = wheel.last;
     if (wheel.step !== 0) camera = zoomCamera(camera, wheel.step, zoomAnchor(at), viewSize, mapSize);
@@ -508,6 +529,7 @@ function restart(): void {
   placing = null;
   attackMoveArmed = false;
   paused = false;
+  helpOpen = false;
   clock = { accumulatedMs: 0 };
   // "Defeat" may still be being said, and the old Match's cooldowns would swallow the new one's first alerts.
   alerts.reset();
@@ -551,6 +573,7 @@ if (import.meta.env.DEV) {
       camera: () => camera,
       selection: () => selection,
       attackMoveArmed: () => attackMoveArmed,
+      helpOpen: () => helpOpen,
       groups: () => groups,
       /** Centres the camera on a Cell. */
       lookAt: (x: number, y: number) => {
@@ -578,8 +601,10 @@ function frame(now: number): void {
   const frameMs = last === null ? 0 : Math.max(0, now - last);
   last = now;
 
-  // Paused: no time builds up, so resuming doesn't burst through missed Ticks.
-  const stepped = stepClock(clock, paused ? 0 : frameMs);
+  // Under Paused or the help screen the Match stands still.
+  const halted = paused || helpOpen;
+  // No time builds up then, so resuming doesn't burst through missed Ticks.
+  const stepped = stepClock(clock, halted ? 0 : frameMs);
   clock = stepped.clock;
   // Every Tick's view is shown to the presentation, not just the last: a shot is only in the view of its own Tick.
   for (let i = 0; i < stepped.ticks; i++) {
@@ -593,18 +618,23 @@ function frame(now: number): void {
   }
   // Everyone it was for has gone: nothing is left to send.
   if (attackMoveArmed && selection.size === 0) attackMoveArmed = false;
-  canvas.style.cursor = attackMoveArmed && !currentScreenOverlay() ? "crosshair" : "";
+  /** True when a screen is over the Map, so nothing about the next click on it is shown. */
+  const covered = helpOpen || currentScreenOverlay() !== null;
+  canvas.style.cursor = attackMoveArmed && !covered ? "crosshair" : "";
   // Nothing left to place (cancelled, or the Match ended): leave placement mode.
   if (placing && !view.production?.ready) placing = null;
 
   const cameraSeconds = Math.min(frameMs, MAX_CAMERA_FRAME_MS) / 1000;
-  camera = scrollCamera(camera, scrollDirection(keys, edgeScroll(layout, mouse)), cameraSeconds, viewSize, mapSize);
-  // A paused game is quiet; the audio clock stops with it, so sounds and music carry on from where they were.
-  soundEngine.setPaused(paused);
+  // The help screen hides the Map, so the camera stays put under it: a mouse resting at an edge would scroll it unseen.
+  if (!helpOpen) {
+    camera = scrollCamera(camera, scrollDirection(keys, edgeScroll(layout, mouse)), cameraSeconds, viewSize, mapSize);
+  }
+  // A halted game is quiet; the audio clock stops with it, so sounds and music carry on from where they were.
+  soundEngine.setPaused(halted);
   music.setMood(moodFor(getMatchStatus(match), HUMAN));
   sfx.setListener(listenerFor(camera, viewSize));
-  if (!paused) playSeconds += frameMs / 1000;
-  alerts.update(playSeconds, paused);
+  if (!halted) playSeconds += frameMs / 1000;
+  alerts.update(playSeconds, halted);
   const markerAge = moveMarker ? (now - moveMarker.at) / MOVE_MARKER_MS : 1;
   if (markerAge >= 1) moveMarker = null;
   const drawn = peekPlayer === null ? view : getPlayerView(match, peekPlayer);
@@ -614,8 +644,8 @@ function frame(now: number): void {
     dragBox:
       drag && isDrag(drag.start, drag.now) ? { a: toMapView(layout, drag.start), b: toMapView(layout, drag.now) } : null,
     moveMarker: moveMarker ? { cell: moveMarker.cell, age: Math.max(0, markerAge), kind: moveMarker.kind } : null,
-    // Not under a Victory, defeat or Paused screen, where no click reaches the Map.
-    hint: attackMoveArmed && !currentScreenOverlay() ? ATTACK_MOVE_HINT : null,
+    // Not under a screen, where no click reaches the Map. What the next click does comes before the help key's name.
+    hint: covered ? null : attackMoveArmed ? ATTACK_MOVE_HINT : helpHint(playSeconds),
     placement: placementPreview(),
     placing,
     selectedBuilding,
@@ -623,6 +653,7 @@ function frame(now: number): void {
     sound: sfx.settings(),
     alert: alerts.banner(playSeconds),
     screen: currentScreenOverlay(),
+    help: helpOpen ? helpScreen(screen) : null,
   });
   requestAnimationFrame(frame);
 }
