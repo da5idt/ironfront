@@ -10,7 +10,7 @@ import {
   type UnitView,
 } from "./index";
 import { openMap, testMap } from "./testing/maps";
-import { addTestUnit, removeTestBuilding } from "./testing/setup";
+import { addTestBuilding, addTestUnit, removeTestBuilding, setTestUnitHp } from "./testing/setup";
 
 // Reads each Unit from its owner's view: a Player always sees its own Units,
 // while Fog of War may hide an enemy target from the attacker.
@@ -333,6 +333,45 @@ describe("attacking a Building", () => {
     run(match, 20);
     expect(find(match, raider)).toMatchObject({ x: at.x, y: at.y });
     expect(at.x).toBeLessThan(13 - UNIT_STATS.raider.range + 2);
+  });
+});
+
+describe("a Tank sent at a remembered Building from a slant", () => {
+  // Range is measured to the nearest point of a footprint and sight to a Cell's centre, so from a slant a
+  // Tank, whose sight is only half a Cell more than its range, comes into range of a Cell it does not see yet.
+  const WALL = { x: 20, y: 20 };
+  const theirWall = (match: Match, viewer: 0 | 1) => getPlayerView(match, viewer).buildings.find((b) => b.owner === 1 && b.kind === "wall");
+
+  /** Player 1's Wall, which Player 0 saw once, and a Tank of Player 0 told to attack it from far off on the diagonal. */
+  function staged(wallStands: boolean): Match {
+    const match = createMatch(openMap(40, 40), 1);
+    addTestBuilding(match, 1, "wall", WALL);
+    const sawIt = addTestUnit(match, 0, "harvester", { x: WALL.x - 2, y: WALL.y - 2 });
+    run(match, 1);
+    setTestUnitHp(match, sawIt, 0);
+    const wall = theirWall(match, 0)!;
+    if (!wallStands) removeTestBuilding(match, wall.id);
+    run(match, 1);
+    expect(theirWall(match, 0)).toMatchObject({ remembered: true });
+    const tank = addTestUnit(match, 0, "tank", { x: 10, y: 10 });
+    expect(issueCommand(match, 0, { type: "attack", unitIds: [tank], targetId: wall.id })).toEqual({ ok: true });
+    return match;
+  }
+
+  it("walks on until it sees the Building is gone, and does not stand in range of the memory for good", () => {
+    const match = staged(false);
+    run(match, 20 * TICKS_PER_SECOND);
+    expect(theirWall(match, 0)).toBeUndefined();
+  });
+
+  it("does not fire at the Building before its Player sees it, and destroys it then", () => {
+    const match = staged(true);
+    for (let t = 0; t < 40 * TICKS_PER_SECOND && theirWall(match, 1); t++) {
+      advanceTick(match);
+      const wall = theirWall(match, 1);
+      if (wall && wall.hp < wall.maxHp) expect(theirWall(match, 0)).toMatchObject({ remembered: false });
+    }
+    expect(theirWall(match, 1)).toBeUndefined();
   });
 });
 
