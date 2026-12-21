@@ -53,4 +53,6 @@ export function drawPowerMark(ctx: CanvasRenderingContext2D, label: PowerButtonL
   ctx.fillStyle = greyed ?? (label.supplies ? POWER_FINE : POWER_DRAWS);
   ctx.fillText(label.text, right, midY);
   drawBolt(ctx, right - ctx.measureText(label.text).width - BOLT_WIDTH - 2, midY - 5);
+  // The button's hints follow on the same context and are written from the left.
+  ctx.textAlign = "left";
 }

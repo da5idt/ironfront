@@ -524,11 +524,11 @@ const ARCS = [
 
 /** One cooling stack seen from above: a lit rim round a dark mouth, banded in the owner's colour, breathing a wisp of steam. */
 function coolingStack(b: Brush, t: Ramp, cx: number, cy: number, puff: number): void {
-  b.disc(cx, cy, 3.6, K);
+  b.disc(cx, cy, 4.3, K);
   for (let y = cy - 3; y <= cy + 3; y++) {
     for (let x = cx - 3; x <= cx + 3; x++) {
       const d = Math.hypot(x - cx, y - cy);
-      if (d > 3.1) continue;
+      if (d > 3.3) continue;
       b.px(x, y, d <= 1.6 ? C[1] : x + y < cx + cy ? C[6] : x + y > cx + cy + 1 ? C[3] : C[5]);
     }
   }
