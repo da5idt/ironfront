@@ -40,7 +40,7 @@ flowchart TD
 1. **Plan.** The agent sizes the work and grills da5idt with `/grill-me`, `/grill-with-docs` or `/wayfinder`.
 2. **Spec and tickets.** `/to-spec` writes a spec issue. `/to-tickets` splits it into sub-issues that say which tickets block which.
 3. **Approval.** da5idt labels the tickets `ready-for-agent`. Nothing is built before this.
-4. **Build.** `/implement-spec` works the ticket graph: up to 4 tickets in parallel, one spec at a time, 60 minutes per run.
+4. **Build.** `/implement-spec` works the ticket graph: up to 4 tickets in parallel, one spec at a time, 60 minutes per run. Each ticket has its own worker in its own worktree; what every worker is told is in `docs/agents/build-brief.md`.
 5. **Branch review.** `/code-review` checks the branch against `CODING_STANDARDS.md` and the spec, and the agent fixes what it finds.
 6. **Pull request.** `/pr` writes the body. Its **Door** line says one-way or two-way, following the door table below.
 7. **Checks.** CI and `door-gate` run. `door-gate` labels the PR, and the strictest of the PR body, the final review and `tools/door_gate.py` wins.

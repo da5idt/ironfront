@@ -23,7 +23,7 @@ Matt Pocock's skills are vendored in `.claude/skills/` (source and update steps 
 ## Agent workflow (aihero)
 How it works, with a diagram: `docs/workflow.md`. Update it in any PR that changes the workflow.
 - Plan by size: /grill-me (small), /grill-with-docs (medium), /wayfinder (large); then /to-spec and /to-tickets. da5idt approves tickets with `ready-for-agent`.
-- Build with /implement-spec (caps in `.github/aihero.yaml`). /code-review the branch, fix, open the PR with /pr.
+- Build with /implement-spec (caps in `.github/aihero.yaml`; what each ticket worker is told: `docs/agents/build-brief.md`). /code-review the branch, fix, open the PR with /pr.
 - A fresh thread runs the final /code-review and comments `door-review: two-way` or `door-review: one-way`. Findings it defers are filed as `needs-triage` issues first.
 - Agents never merge. Two-way doors auto-merge at any hour; da5idt merges one-way doors.
 - /retro starts by itself when a spec's last PR merges: no offer, no question. It saves `docs/retros/spec-<n>-<slug>.md` and opens its fixes as one PR. Retro PRs are always one-way.
