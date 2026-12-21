@@ -289,8 +289,15 @@ function armyWanted(view: PlayerView, waves: WaveNeeds, arsenal: ArsenalShares):
  * is short of its number for most of a Match, they came too late to matter or
  * never. Otherwise, and for the others, they come last, from what the army
  * leaves over.
+ *
+ * `hqSpends` is the cost of the Building the HQ starts in this think, if any.
  */
-export function trainCommands(view: PlayerView, waves: WaveNeeds, arsenal: ArsenalShares = TUNED_ARSENAL): Command[] {
+export function trainCommands(
+  view: PlayerView,
+  waves: WaveNeeds,
+  arsenal: ArsenalShares = TUNED_ARSENAL,
+  hqSpends = 0,
+): Command[] {
   const own = ownBuildings(view);
   const nonFighters = waves.firstWaveSent && nextInOrder(own) === null ? nonFightersWanted(view) : [];
   const wants: UnitKind[] = [];
@@ -298,13 +305,15 @@ export function trainCommands(view: PlayerView, waves: WaveNeeds, arsenal: Arsen
   if (waves.nextWaveCovered) wants.push(...nonFighters.splice(0, 1));
   wants.push(...armyWanted(view, waves, arsenal));
   wants.push(...nonFighters);
-  // A Harvester pays for itself, so it may spend what the build order holds back;
-  // everything else leaves a Harvester's worth while Harvesters are short.
+  // A Harvester pays for itself, so it may spend what the build order holds back,
+  // but not what the HQ spends in this same think: both go by one view, and the
+  // train Command would be rejected. Everything else leaves a Harvester's worth
+  // while Harvesters are short.
   const reserve = buildReserve(view, waves) + harvesterHoldBack(view);
   let spent = 0;
   const commands: Command[] = [];
   for (const kind of wants) {
-    const budget = view.credits - spent - (kind === "harvester" ? 0 : reserve);
+    const budget = view.credits - spent - (kind === "harvester" ? hqSpends : reserve);
     const trainer = own.find(
       (b) => b.training && TRAINS[b.kind]?.includes(kind) && b.training.queue.length < OPPONENT.queueDepth,
     );

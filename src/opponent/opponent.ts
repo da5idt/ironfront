@@ -1,4 +1,5 @@
 import {
+  BUILDING_STATS,
   type BuildingView,
   type CellPos,
   cellIndexIn,
@@ -179,9 +180,12 @@ export function createOpponent(playerId: PlayerId, seed: number, arsenal: Arsena
     // Worked out before a wave is launched in this think, so the wave that leaves now is not yet counted as sent.
     const needs = waveNeeds(army);
 
+    const building = buildCommands(view, placeFailures, needs);
+    const hqSpends = building.reduce((sum, c) => sum + (c.type === "startBuilding" ? BUILDING_STATS[c.kind].cost : 0), 0);
+
     return [
-      ...buildCommands(view, placeFailures, needs),
-      ...trainCommands(view, needs, arsenal),
+      ...building,
+      ...trainCommands(view, needs, arsenal, hqSpends),
       ...rallyCommands(view),
       ...harvestCommands(view, danger, fields, (u) => standing.thinks(u.id), passedOver),
       ...defend(view, army),

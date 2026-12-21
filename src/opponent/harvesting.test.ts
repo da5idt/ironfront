@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   advanceTick,
+  BUILDING_STATS,
   type CellPos,
   type Command,
   createMatch,
@@ -17,7 +18,7 @@ import { testMap } from "../sim/testing/maps";
 import { addTestBuilding, addTestUnit, setTestCredits, setTestOre, setTestUnitHp } from "../sim/testing/setup";
 import { buildCommands, trainCommands, type WaveNeeds } from "./economy";
 import { chooseOre, type DangerMemory, GONE_RADIUS, harvestCommands, type PassedOver, rememberDanger } from "./harvesting";
-import { THINK_EVERY_TICKS } from "./opponent";
+import { createOpponent, THINK_EVERY_TICKS } from "./opponent";
 
 // 40x40: Player 0's Refinery covers (4..6, 0..1). A near Ore Field at (8..9, 8)
 // and a far one at (20..21, 4), each watched by a Player 0 Rifleman so both are known.
@@ -163,6 +164,19 @@ describe("the Opponent short of Harvesters", () => {
 
   it("trains no army while it can't yet afford the Harvester", () => {
     expect(trainCommands(shortOfHarvesters(600), BEFORE_FIRST_WAVE)).toEqual([]);
+  });
+
+  it("does not train the Harvester with the Credits its HQ spends on a Refinery in the same think: no Command is rejected", () => {
+    // One Refinery, so the second is next in its build order, and one Harvester of the two it wants.
+    const match = createMatch(testMap(rows), 1);
+    addTestBuilding(match, 0, "barracks", { x: 0, y: 6 });
+    addTestBuilding(match, 0, "vehicleFactory", { x: 3, y: 6 });
+    addTestBuilding(match, 0, "powerPlant", { x: 0, y: 10 });
+    // Enough for the Refinery or for the Harvester, and not for both.
+    setTestCredits(match, 0, BUILDING_STATS.refinery.cost + UNIT_STATS.harvester.cost - 100);
+    const commands = createOpponent(0, 1).think(getPlayerView(match, 0));
+    expect(commands).toContainEqual({ type: "startBuilding", kind: "refinery" });
+    for (const command of commands) expect(issueCommand(match, 0, command), JSON.stringify(command)).toEqual({ ok: true });
   });
 });
 
