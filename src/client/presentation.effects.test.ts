@@ -802,3 +802,56 @@ describe("a Unit or Building gaining health from a Tend", () => {
     expect(far.state.effects).toEqual([]);
   });
 });
+
+describe("a Building that is sold", () => {
+  /** Player 0 has a Barracks at (10..11, 10..11), with a Rifleman of Player 1 looking at it. */
+  function forSale() {
+    const match = createMatch(openMap(30, 30), 1);
+    addTestBuilding(match, 0, "barracks", { x: 10, y: 10 });
+    const scout = addTestUnit(match, 1, "harvester", { x: 13, y: 11 });
+    return { match, barracks: buildingId(match, 0, "barracks"), scout };
+  }
+
+  it("gives a building sold event at its centre and no destroyed event, alarm, explosion or rubble", () => {
+    const { match, barracks } = forSale();
+    const seen = watch(match);
+    seen.run(1);
+    issueCommand(match, 0, { type: "sell", buildingId: barracks });
+    seen.run(1);
+    expect(seen.events).toEqual([{ kind: "buildingSold", building: "barracks", owner: 0, at: { x: 11, y: 11 } }]);
+    expect(seen.state.marks).toEqual([]);
+    // One puff of dust for each Cell it stood on, and nothing that burns.
+    expect(seen.state.effects.map((e) => e.kind)).toEqual(["sold", "sold", "sold", "sold"]);
+    expect(seen.state.effects.map((e) => e.at)).toEqual([
+      { x: 10.5, y: 10.5 },
+      { x: 11.5, y: 10.5 },
+      { x: 10.5, y: 11.5 },
+      { x: 11.5, y: 11.5 },
+    ]);
+    seen.run(5);
+    expect(seen.events).toHaveLength(1);
+  });
+
+  it("is shown as sold to the other Player who was looking, not as destroyed", () => {
+    const { match, barracks } = forSale();
+    const seen = watch(match, 1);
+    seen.run(1);
+    issueCommand(match, 0, { type: "sell", buildingId: barracks });
+    seen.run(1);
+    expect(seen.events).toEqual([{ kind: "buildingSold", building: "barracks", owner: 0, at: { x: 11, y: 11 } }]);
+  });
+
+  it("out of the other Player's sight gives that Player nothing, not even on finding it gone", () => {
+    const { match, barracks, scout } = forSale();
+    const seen = watch(match, 1);
+    issueCommand(match, 1, { type: "move", unitIds: [scout], target: { x: 25, y: 11 } });
+    seen.run(150);
+    expect(getPlayerView(match, 1).buildings.find((b) => b.id === barracks)?.remembered).toBe(true);
+    issueCommand(match, 0, { type: "sell", buildingId: barracks });
+    issueCommand(match, 1, { type: "move", unitIds: [scout], target: { x: 13, y: 11 } });
+    seen.run(150);
+    expect(getPlayerView(match, 1).buildings.some((b) => b.id === barracks)).toBe(false);
+    expect(seen.events).toEqual([]);
+    expect(seen.state.effects).toEqual([]);
+  });
+});

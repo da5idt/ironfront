@@ -22,9 +22,12 @@ import {
   paintMuzzle,
   paintRepair,
   paintRubble,
+  paintSold,
   paintWreck,
   REPAIR_FRAMES,
   REPAIR_PX,
+  SOLD_FRAMES,
+  SOLD_PX,
   type Weapon,
   WRECK_PX,
 } from "./effectArt";
@@ -75,6 +78,7 @@ export class EffectPainter {
   /** The heal effect's frames, then the repair effect's, each left to right. */
   private readonly heal = strip(range(HEAL_FRAMES).map(paintHeal), HEAL_FRAMES);
   private readonly repair = strip(range(REPAIR_FRAMES).map(paintRepair), REPAIR_FRAMES);
+  private readonly sold = strip(range(SOLD_FRAMES).map(paintSold), SOLD_FRAMES);
   /** By footprint, made the first time a Building of that size is destroyed. */
   private readonly rubble = new Map<string, HTMLCanvasElement>();
 
@@ -189,6 +193,12 @@ export class EffectPainter {
           const S = REPAIR_PX;
           const frame = Math.min(REPAIR_FRAMES - 1, Math.floor(progress * REPAIR_FRAMES));
           art.drawImage(this.repair, frame * S, 0, S, S, Math.round(x - S / 2), Math.round(y - S / 2), S, S);
+          break;
+        }
+        case "sold": {
+          const S = SOLD_PX;
+          const frame = Math.min(SOLD_FRAMES - 1, Math.floor(progress * SOLD_FRAMES));
+          art.drawImage(this.sold, frame * S, 0, S, S, Math.round(x - S / 2), Math.round(y - S / 2), S, S);
           break;
         }
       }

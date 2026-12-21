@@ -198,6 +198,11 @@ export type PresentationEvent =
       readonly owner: PlayerId;
       readonly at: Vec;
     }
+  /**
+   * A Building that stood in sight was sold by its Player; `at` is its centre.
+   * It is not a loss: no "under attack" comes with it.
+   */
+  | { readonly kind: "buildingSold"; readonly building: BuildingKind; readonly owner: PlayerId; readonly at: Vec }
   /** A Building went down: the Player's own, or the other Player's where this one was looking. */
   | { readonly kind: "buildingPlaced"; readonly building: BuildingKind; readonly owner: PlayerId; readonly at: Vec }
   /** The Player's HQ has finished its Building, which now waits to be placed. */
@@ -468,6 +473,7 @@ export function present(prev: Presentation | null, view: PlayerView): Presented 
     // A Building that was there (not just remembered) and is in the view no longer was destroyed in
     // sight: one destroyed out of sight stays in the view as remembered until the Player looks again,
     // and then it is only found gone.
+    const sold = new Set(view.sales.map((s) => s.buildingId));
     for (const [id, was] of last.buildings) {
       const now = buildings.get(id);
       const at = centreOf(was);
@@ -476,6 +482,14 @@ export function present(prev: Presentation | null, view: PlayerView): Presented 
         continue;
       }
       if (was.remembered) continue;
+      if (sold.has(id)) {
+        // Its Player gave it up: dust over each Cell it stood on, and nothing that looks or counts as a loss.
+        events.push({ kind: "buildingSold", building: was.kind, owner: was.owner, at });
+        for (let dy = 0; dy < was.height; dy++) {
+          for (let dx = 0; dx < was.width; dx++) effect("sold", { x: was.x + dx + 0.5, y: was.y + dy + 0.5 });
+        }
+        continue;
+      }
       events.push({ kind: "buildingDestroyed", building: was.kind, owner: was.owner, at });
       effect("bigExplosion", at);
       // Smaller blasts walk across the footprint after the big one, so a large Building goes up in stages.
