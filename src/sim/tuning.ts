@@ -288,6 +288,11 @@ export const PLACEMENT = {
   maxGap: 3,
 } as const;
 
+export const SELL = {
+  /** The share of a Building's cost that comes back as Credits when it is sold; the sum is rounded down. */
+  refundShare: 0.5,
+} as const;
+
 export const MOVEMENT = {
   /** How many of the nearest free Cells a Unit on an Attack-move looks through for a spot of its own in range, when it stopped on top of another. */
   spotSearchCells: 24,
