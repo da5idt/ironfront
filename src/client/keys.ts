@@ -18,6 +18,8 @@ export type KeyAction =
   | { readonly type: "stop" }
   /** Unloads the selected Troop Carriers. */
   | { readonly type: "unload" }
+  /** Sells the selected Building; see sellPanel.ts for when there is one to sell. */
+  | { readonly type: "sell" }
   /** One zoom step: 1 in, -1 out. */
   | { readonly type: "zoom"; readonly steps: 1 | -1 }
   | { readonly type: "togglePause" }
@@ -60,6 +62,9 @@ const KEYS: Readonly<Record<string, KeyAction>> = {
   KeyA: { type: "attackMove" },
   KeyS: { type: "stop" },
   KeyU: { type: "unload" },
+  Delete: { type: "sell" },
+  // The key marked delete on a Mac laptop.
+  Backspace: { type: "sell" },
   KeyP: { type: "togglePause" },
   Escape: { type: "back" },
   KeyM: { type: "muteAll" },

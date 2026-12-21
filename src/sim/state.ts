@@ -96,6 +96,25 @@ export interface PassengerEvent {
   readonly tick: number;
 }
 
+/**
+ * A Building that was sold, kept until the next Tick is over so drawing and
+ * sound can tell it from one destroyed. The Building is gone from the Match,
+ * so the note carries what it was and where it stood.
+ */
+export interface Sale {
+  /** The id the Building had among a view's `buildings`. */
+  readonly buildingId: EntityId;
+  readonly kind: BuildingKind;
+  readonly owner: PlayerId;
+  /** Top-left Cell of the footprint it stood on. */
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  /** The Tick it was sold in. */
+  readonly tick: number;
+}
+
 export interface UnitState {
   readonly id: EntityId;
   readonly kind: UnitKind;
@@ -217,6 +236,12 @@ export interface MatchState {
    * run after it, so every one is in exactly one Tick's views.
    */
   passengerEvents: PassengerEvent[];
+  /**
+   * Buildings sold since the last Tick began, by a Command given after it.
+   * Each is dropped once a Tick has run after it, as a passenger event is, so
+   * every one is in exactly one Tick's views.
+   */
+  sales: Sale[];
   /** Ids of the Units and Buildings that lost health during the last Tick; emptied every Tick. */
   readonly damaged: Set<EntityId>;
 }

@@ -4,6 +4,7 @@ import { updateFog } from "./fog";
 import { harvestOre } from "./harvest";
 import { moveUnits, noteMovesAtTickStart } from "./movement";
 import { boardTroopCarriers, collectPassengers, forgetShownPassengerEvents, getOutUnderFire } from "./passengers";
+import { forgetShownSales } from "./sell";
 import { tendTargets } from "./tend";
 import { trainUnits } from "./training";
 import type { MatchState } from "./state";
@@ -23,6 +24,7 @@ export type System = (m: MatchState) => void;
 
 export const SYSTEMS: readonly System[] = [
   forgetShownPassengerEvents,
+  forgetShownSales,
   noteMovesAtTickStart,
   buildProgress,
   trainUnits,

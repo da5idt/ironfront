@@ -33,7 +33,7 @@ NODES = [
 
  ("camera", "Camera, layout", "input", 0, 1, 1, ["client/camera.ts", "client/layout.ts", "client/keys.ts"], "Camera and zoom maths, where the side panel and Map view sit on screen, and the one table of what each key does."),
  ("selection", "Selection", "input", 1, 1, 1, ["client/selection.ts", "client/controlGroups.ts", "client/commandChoice.ts", "client/attackMoveMode.ts", "client/placing.ts"], "Which Units are selected, Control Groups 1 to 9, what a right-click means, Attack-move and placing a finished Building."),
- ("panels", "Side panels", "input", 0, 2, 1, ["client/sidePanel.ts", "client/buildPanel.ts", "client/trainPanel.ts", "client/buttonPainter.ts", "client/buildPanelPainter.ts", "client/trainPanelPainter.ts", "client/selectedBuildingPainter.ts", "client/powerReadout.ts", "client/powerReadoutPainter.ts"], "The HQ's build buttons and the train buttons: where they are, what a click means, and how they are drawn. Also the power line above them."),
+ ("panels", "Side panels", "input", 0, 2, 1, ["client/sidePanel.ts", "client/buildPanel.ts", "client/trainPanel.ts", "client/buttonPainter.ts", "client/buildPanelPainter.ts", "client/trainPanelPainter.ts", "client/selectedBuildingPainter.ts", "client/powerReadout.ts", "client/powerReadoutPainter.ts", "client/sellPanel.ts", "client/sellPanelPainter.ts"], "The HQ's build buttons, the train buttons and the Sell button: where they are, what a click means, and how they are drawn. Also the power line above them."),
  ("minimap", "Minimap", "input", 1, 2, 1, ["client/minimap.ts", "client/minimapPainter.ts"], "Minimap maths and drawing. It is drawn from a Player view only, so it shows no more than the Player knows."),
  ("overlays", "Overlays", "input", 0, 3, 1, ["client/screenOverlay.ts", "client/screenOverlayPainter.ts", "client/help.ts", "client/helpPainter.ts", "client/unitMarkers.ts", "client/palette.ts"], "The Victory, defeat and Paused screens, the help screen, where selection brackets and health bars go, and the interface colours."),
 
@@ -63,7 +63,7 @@ NODES = [
  ("mapdef", "Map definition", "core", 5, 5, 1, ["sim/mapdef.ts"], "The format of a Map as hand-written game data."),
  ("rng", "Seeded random", "core", 6, 5, 1, ["sim/rng.ts"], "Seeded random numbers. The Simulation never calls Math.random (ADR 0002)."),
 
- ("building", "Building", "rules", 1, 6, 1, ["sim/building.ts"], "Base building: the HQ builds one Building at a time and Credits are paid up front."),
+ ("building", "Building", "rules", 1, 6, 1, ["sim/building.ts", "sim/sell.ts"], "Base building: the HQ builds one Building at a time and Credits are paid up front. Sell gives a Building up for half its cost."),
  ("training", "Training", "rules", 2, 6, 1, ["sim/training.ts"], "A Barracks, Vehicle Factory or Hospital works through its own short queue of Units."),
  ("combat", "Combat", "rules", 3, 6, 1, ["sim/combat.ts"], "Units shooting at Units and Buildings, and removing the dead."),
  ("harvest", "Harvest", "rules", 4, 6, 1, ["sim/harvest.ts"], "The economy loop: a Harvester digs Ore, carries it to a Refinery and turns it into Credits."),

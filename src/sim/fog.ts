@@ -71,7 +71,11 @@ function rememberBuildings(m: MatchState, fog: PlayerFog, player: PlayerId): voi
 }
 
 /** True when any Cell of the footprint is Visible: seeing a corner of a Building is seeing it. */
-export function isFootprintVisible(m: MatchState, fog: PlayerFog, b: BuildingSighting): boolean {
+export function isFootprintVisible(
+  m: MatchState,
+  fog: PlayerFog,
+  b: Pick<BuildingSighting, "x" | "y" | "width" | "height">,
+): boolean {
   for (let dy = 0; dy < b.height; dy++) {
     for (let dx = 0; dx < b.width; dx++) {
       if (fog.cells[cellIndex(m, b.x + dx, b.y + dy)] === VISIBLE) return true;

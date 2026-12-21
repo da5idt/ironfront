@@ -22,7 +22,9 @@ export type Command =
   | { readonly type: "cancelBuilding" }
   | { readonly type: "placeBuilding"; readonly at: CellPos }
   | { readonly type: "train"; readonly buildingId: EntityId; readonly kind: UnitKind }
-  | { readonly type: "cancelTraining"; readonly buildingId: EntityId };
+  | { readonly type: "cancelTraining"; readonly buildingId: EntityId }
+  /** Sell: one own Building other than the HQ is gone at once, and half its cost comes back as Credits. */
+  | { readonly type: "sell"; readonly buildingId: EntityId };
 
 export type CommandType = Command["type"];
 export type CommandOf<T extends CommandType> = Extract<Command, { type: T }>;

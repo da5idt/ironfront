@@ -1,6 +1,7 @@
-import type { EntityId, PlayerView } from "../sim";
+import type { BuildingView, EntityId, PlayerView } from "../sim";
 import { buildButtons, buttonAt, buttonState, type PanelAction, panelClick } from "./buildPanel";
-import type { Rect } from "./layout";
+import { contains, type Rect } from "./layout";
+import { sellButton, sellTarget } from "./sellPanel";
 import { trainButtonAt, trainButtons, trainButtonState, trainClick, trainerOf } from "./trainPanel";
 
 // The side panel as one set of buttons, whichever menu it shows: the HQ's
@@ -8,9 +9,12 @@ import { trainButtonAt, trainButtons, trainButtonState, trainClick, trainerOf } 
 // A menu key (keys.ts) and a click both go through sidePanelPress, so a key starts,
 // places and trains exactly as a left-click on its button does. The one
 // difference is on purpose: a key never cancels (cancelling is a right-click).
+// A selected Building that can be sold has its Sell button after its train
+// buttons; one that trains nothing shows that button alone, in place of the
+// build menu. No menu key reaches the Sell button: it has a key of its own.
 
 /** What the side panel reads from a PlayerView. */
-export type SidePanelView = Pick<PlayerView, "credits" | "production" | "buildings">;
+export type SidePanelView = Pick<PlayerView, "playerId" | "credits" | "production" | "buildings">;
 
 /** Which button: the one under a point on screen, or the one at an index from the top (0 is the top button), as a menu key names it. */
 export type ButtonTarget = { readonly point: { readonly x: number; readonly y: number } } | { readonly index: number };
@@ -28,6 +32,16 @@ function targeted<B extends { readonly kind: unknown }>(
   return under(buttons, target.point.x, target.point.y);
 }
 
+/** The selected Building when the panel shows a Sell button for it, else null. With a Building selected no Unit is, so none is counted. */
+export function sellableOf(view: SidePanelView, selectedBuilding: EntityId | null): BuildingView | null {
+  return sellTarget(view, 0, selectedBuilding);
+}
+
+/** True when the target is a point on the Sell button of the Building the panel would sell. */
+function onSellButton(sellable: BuildingView | null, area: Rect, target: ButtonTarget): sellable is BuildingView {
+  return sellable !== null && "point" in target && contains(sellButton(area, sellable.kind), target.point.x, target.point.y);
+}
+
 /** What pressing a button means; null when there is no such button or it is greyed out. */
 export function sidePanelPress(
   view: SidePanelView,
@@ -36,12 +50,19 @@ export function sidePanelPress(
   target: ButtonTarget,
   button: "left" | "right",
 ): PanelAction | null {
+  const sellable = sellableOf(view, selectedBuilding);
+  if (onSellButton(sellable, area, target)) {
+    // Only a left-click sells: a right-click cancels things elsewhere on the panel, and must not cost a Building here.
+    return button === "left" ? { type: "command", command: { type: "sell", buildingId: sellable.id } } : null;
+  }
   const trainer = trainerOf(view.buildings, selectedBuilding);
   if (trainer) {
     const kind = targeted(trainButtons(area, trainer.kind), target, trainButtonAt);
     const command = kind ? trainClick(trainer.id, trainer.training, view.credits, kind, button) : null;
     return command ? { type: "command", command } : null;
   }
+  // Its Sell button is all the panel shows for a Building that trains nothing.
+  if (sellable) return null;
   const kind = targeted(buildButtons(area), target, buttonAt);
   if (!kind) return null;
   // Cancelling stays a mouse action: a second tap of the key that started a Building must not throw it away.
@@ -67,6 +88,7 @@ export function creditsShortPress(
     const kind = targeted(trainButtons(area, trainer.kind), target, trainButtonAt);
     return kind !== null && trainButtonState(view.credits, trainer.training, kind).status === "unaffordable";
   }
+  if (sellableOf(view, selectedBuilding)) return false;
   const kind = targeted(buildButtons(area), target, buttonAt);
   return kind !== null && buttonState(view, kind) === "unaffordable";
 }

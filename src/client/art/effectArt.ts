@@ -30,6 +30,8 @@ export const EFFECT_SECONDS = {
   // One round of each; while the work goes on, the next round starts as this one ends.
   heal: 0.6,
   repair: 0.45,
+  // One puff for each Cell a sold Building stood on.
+  sold: 0.7,
 } as const;
 export type EffectKind = keyof typeof EFFECT_SECONDS;
 
@@ -350,6 +352,50 @@ export function paintRepair(frame: number): PixelBuffer {
     setPixel(buf, mid, mid, ART.weldSpark);
   } else if (frame === 2) {
     setPixel(buf, mid, mid, fire[3]);
+  }
+  return buf;
+}
+
+/** Side of the sold effect's square sprite: a Cell and a little, so the puffs of neighbouring Cells run together. */
+export const SOLD_PX = 14;
+export const SOLD_FRAMES = 6;
+const SOLD_SALT = 73;
+/** The glints of Credits in one puff: where each starts across the sprite, and how far up from its foot. */
+const SOLD_GLINTS = [
+  { x: 4, up: 3 },
+  { x: 9, up: 5 },
+] as const;
+/** How far a glint rises over the effect, in art pixels. */
+const SOLD_RISE_PX = 6;
+
+/**
+ * One frame of a Building being sold, for one Cell of its footprint: a low
+ * puff of dust that spreads and settles where the Building was taken down,
+ * with glints of Credits rising out of it. No fire in it, so a sale never
+ * looks like a Building destroyed.
+ */
+export function paintSold(frame: number): PixelBuffer {
+  const buf = createPixelBuffer(SOLD_PX, SOLD_PX);
+  const mid = (SOLD_PX - 1) / 2;
+  const t = frame / (SOLD_FRAMES - 1);
+  // Out quickly, then it only thins.
+  const reach = (SOLD_PX / 2) * (0.7 + 0.3 * Math.sqrt(t));
+  for (let y = 0; y < SOLD_PX; y++) {
+    for (let x = 0; x < SOLD_PX; x++) {
+      // A little flatter than it is wide: dust billowing along the ground.
+      const depth = 1 - Math.hypot(x - mid, (y - mid - 1) * 1.2) / reach;
+      if (depth <= 0) continue;
+      // Whole at first, then it thins pixel by pixel, fastest at its edge.
+      if (hash2(x, y, SOLD_SALT) < t * 1.2 - 0.1 - depth * 0.45) continue;
+      const shade = depth + (hash2(x, y, SOLD_SALT + 1 + frame) - 0.5) * 0.3;
+      setPixel(buf, x, y, shade > 0.5 ? smoke[3] : shade > 0.22 ? smoke[2] : ART.packedEarth[2]);
+    }
+  }
+  for (const glint of SOLD_GLINTS) {
+    const y = Math.round(SOLD_PX - 1 - glint.up - t * SOLD_RISE_PX);
+    setPixel(buf, glint.x, y, ART.ore.light);
+    // The trail under it while it is young.
+    if (t < 0.8) setPixel(buf, glint.x, y + 1, ART.ore.mid);
   }
   return buf;
 }

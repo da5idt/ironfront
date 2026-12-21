@@ -30,11 +30,12 @@ export const TIGHT_BUTTON_GAP = 4;
 export const LEAST_BUTTON_HEIGHT = 42;
 /**
  * The most buttons a menu has, read off what the HQ builds and what each
- * Building trains, so a longer menu makes room for itself. Every menu's
- * buttons are sized as if it had this many, so they do not change size from
- * menu to menu.
+ * Building trains, so a longer menu makes room for itself. A selected
+ * Building's menu ends with its Sell button, which counts as one more. Every
+ * menu's buttons are sized as if it had this many, so they do not change size
+ * from menu to menu.
  */
-export const MENU_SLOTS = Math.max(HQ_BUILDS.length, ...Object.values(TRAINS).map((kinds) => kinds.length));
+export const MENU_SLOTS = Math.max(HQ_BUILDS.length, ...Object.values(TRAINS).map((kinds) => kinds.length + 1));
 
 /**
  * The least room a menu of `buttons` buttons can use: its heading, and the

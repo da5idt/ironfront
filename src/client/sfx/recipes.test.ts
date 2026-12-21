@@ -25,6 +25,7 @@ describe("sound recipes", () => {
         "unload",
         "heal",
         "repair",
+        "sell",
       ].sort(),
     );
     for (const name of SOUND_NAMES) expect(RECIPES[name].layers.length).toBeGreaterThan(0);

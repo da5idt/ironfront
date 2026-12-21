@@ -117,3 +117,16 @@ describe("the alert a presentation event raises", () => {
     for (const event of quiet) expect(alertForEvent(event, 0)).toBeNull();
   });
 });
+
+describe("a Building sold", () => {
+  const sold = { kind: "buildingSold", building: "barracks", owner: 0, at: { x: 11, y: 11 } } as const;
+
+  it("makes the sell sound where it stood", () => {
+    expect(soundsForEvent(sold)).toEqual([{ name: "sell", at: { x: 11, y: 11 } }]);
+  });
+
+  it("raises no alert: the person sold it and knows", () => {
+    expect(alertForEvent(sold, 0)).toBeNull();
+    expect(alertForEvent(sold, 1)).toBeNull();
+  });
+});

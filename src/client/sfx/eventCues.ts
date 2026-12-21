@@ -39,6 +39,8 @@ export function soundsForEvent(event: PresentationEvent): readonly SoundCue[] {
       return [{ name: event.work, at: event.at }];
     case "buildingDestroyed":
       return [{ name: "largeExplosion", at: event.at }];
+    case "buildingSold":
+      return [{ name: "sell", at: event.at }];
     case "buildingPlaced":
       return [{ name: "buildingPlaced", at: event.at }];
     // The person playing needs to hear these while looking elsewhere, so they have no position.
@@ -75,6 +77,8 @@ export function alertForEvent(event: PresentationEvent, me: PlayerId): AlertEven
     case "shotFired":
     case "impact":
     case "buildingPlaced":
+    // The Player who sold it knows; "A building was lost" would be wrong.
+    case "buildingSold":
     case "unitBoarded":
     case "unitUnloaded":
     case "tended":

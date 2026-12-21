@@ -70,6 +70,7 @@ export function createMatch(map: MapDef, seed: number, options: MatchOptions = {
     shots: [],
     tends: [],
     passengerEvents: [],
+    sales: [],
     damaged: new Set(),
   };
   for (const player of PLAYER_IDS) {

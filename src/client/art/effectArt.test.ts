@@ -21,10 +21,13 @@ import {
   paintMuzzle,
   paintRepair,
   paintRubble,
+  paintSold,
   paintWreck,
   REPAIR_FRAMES,
   REPAIR_PX,
   RUBBLE_MARGIN,
+  SOLD_FRAMES,
+  SOLD_PX,
   WRECK_PX,
 } from "./effectArt";
 import { type PixelBuffer, pixelAt } from "./pixelBuffer";
@@ -239,5 +242,43 @@ describe("how long things show", () => {
   it("effects are over within a second, and marks stay much longer and fade at the end", () => {
     for (const s of Object.values(EFFECT_SECONDS)) expect(s).toBeLessThanOrEqual(1);
     for (const s of Object.values(MARK_SECONDS)) expect(s).toBeGreaterThan(MARK_FADE_SECONDS * 2);
+  });
+});
+
+describe("the sold effect", () => {
+  const sold = Array.from({ length: SOLD_FRAMES }, (_, f) => paintSold(f));
+  const seen = new Set(sold.flatMap((buf) => [...colours(buf)]));
+
+  it("is a small square with something painted in every frame, the same pixels every time, changing from frame to frame", () => {
+    expect(SOLD_FRAMES).toBeGreaterThanOrEqual(4);
+    expect(SOLD_PX).toBeLessThanOrEqual(16);
+    for (const [f, buf] of sold.entries()) {
+      expect([buf.width, buf.height]).toEqual([SOLD_PX, SOLD_PX]);
+      expect(painted(buf)).toBeGreaterThan(0);
+      expect(same(buf, paintSold(f))).toBe(true);
+      if (f > 0) expect(same(buf, sold[f - 1]!)).toBe(false);
+    }
+  });
+
+  it("is dust and a glint of Credits, with no fire in it, so it never reads as a Building blown up", () => {
+    expect(seen.has(ART.smoke[3])).toBe(true);
+    expect(seen.has(ART.ore.light)).toBe(true);
+    for (const c of [...ART.fire, ...PLAYER_COLOURS]) expect(seen.has(c)).toBe(false);
+  });
+
+  it("thins out as the dust settles, and its glints rise", () => {
+    expect(painted(sold[SOLD_FRAMES - 1]!)).toBeLessThan(painted(sold[1]!));
+    const glintRow = (buf: (typeof sold)[number]): number => {
+      const rows: number[] = [];
+      for (let y = 0; y < buf.height; y++) {
+        for (let x = 0; x < buf.width; x++) if (pixelAt(buf, x, y) === ART.ore.light) rows.push(y);
+      }
+      return rows.reduce((sum, y) => sum + y, 0) / rows.length;
+    };
+    expect(glintRow(sold[SOLD_FRAMES - 1]!)).toBeLessThan(glintRow(sold[0]!));
+  });
+
+  it("is over within a second", () => {
+    expect(EFFECT_SECONDS.sold).toBeLessThanOrEqual(1);
   });
 });

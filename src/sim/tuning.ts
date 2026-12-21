@@ -235,6 +235,7 @@ export const BUILDING_STATS: Readonly<Record<BuildingKind, BuildingStats>> = {
     height: 2,
     sight: 4,
     damage: 0,
+    against: EVEN,
     range: 0,
     reloadTicks: 0,
   },
@@ -356,6 +357,11 @@ export function isInfantry(kind: UnitKind): boolean {
 export const PLACEMENT = {
   /** Most empty Cells allowed between a new Building and the nearest own Building. */
   maxGap: 3,
+} as const;
+
+export const SELL = {
+  /** The share of a Building's cost that comes back as Credits when it is sold; the sum is rounded down. */
+  refundShare: 0.5,
 } as const;
 
 export const MOVEMENT = {

@@ -4,6 +4,7 @@ import { handleCancelBuilding, handlePlaceBuilding, handleStartBuilding } from "
 import { handleAttack, handleAttackMove } from "./combat";
 import { handleHarvest } from "./harvest";
 import { handleBoard, handleUnload } from "./passengers";
+import { handleSell } from "./sell";
 import { handleTend } from "./tend";
 import { handleCancelTraining, handleSetRallyPoint, handleTrain } from "./training";
 import { handleMove } from "./movement";
@@ -42,4 +43,5 @@ export const COMMAND_HANDLERS: { readonly [K in CommandType]: CommandHandler<K> 
   placeBuilding: handlePlaceBuilding,
   train: handleTrain,
   cancelTraining: handleCancelTraining,
+  sell: handleSell,
 };
