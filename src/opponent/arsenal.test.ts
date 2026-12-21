@@ -282,12 +282,12 @@ describe("Computer Opponent with Tanks and Rocket Gunners over whole Matches on 
       expect(played.rejected).toEqual([]);
       expect(played.waves.flatMap((w) => w.kinds).filter((kind) => kind === "tank" || kind === "rocketGunner")).toEqual([]);
     }
-    // The Ticks these two Matches ended on before the Opponent knew of Tanks and Rocket Gunners (stage3 at
-    // 1cf2c94, measured there): a Match is replayed exactly from its seeds, so one Command more or less,
+    // The Ticks these two Matches ended on before the Opponent knew of Tanks and Rocket Gunners (the branch of #101 at
+    // 3ac153d, measured there): a Match is replayed exactly from its seeds, so one Command more or less,
     // anywhere in it, would move them.
     expect(passive.status).toEqual({ state: "victory", winner: 1 });
     expect(passive.endTick).toBe(7534);
     expect(two.status).toEqual({ state: "victory", winner: 0 });
-    expect(two.endTick).toBe(23431);
+    expect(two.endTick).toBe(23438);
   }, 60_000);
 });
