@@ -13,9 +13,11 @@ import {
   type PlayerId,
   type PlayerView,
   TICKS_PER_SECOND,
+  UNIT_STATS,
   type UnitKind,
 } from "../sim";
-import { addTestUnit, removeTestBuilding, setTestCredits } from "../sim/testing/setup";
+import { addTestUnit, removeTestBuilding, setTestCredits, setTestOre } from "../sim/testing/setup";
+import { trainCommands } from "./economy";
 import { createOpponent, type Opponent, THINK_EVERY_TICKS } from "./opponent";
 import { base as stagedBase, BUILD_ORDER_DONE, type Given, opponentPastItsFirstWave, play, PLENTY, SECONDS } from "./testing/stage";
 
@@ -136,6 +138,46 @@ describe("Computer Opponent training Tanks and Rocket Gunners", () => {
     expect(whileGone("rocketGunner")).toEqual([]);
     expect(whileGone("rifleman").length).toBeGreaterThan(3);
     expect(trained(given, "rocketGunner").length).toBeGreaterThan(0);
+  });
+});
+
+describe("Computer Opponent short of a Tank's cost", () => {
+  const FIRST_WAVE_OUT = { firstWaveSent: true, nextWaveCovered: false };
+  const SHORT_OF_A_TANK = UNIT_STATS.tank.cost - 100;
+  /** An Ore Cell in sight of Player 0's base. */
+  const ORE = { x: 8, y: 8 };
+
+  /**
+   * What it would train with `credits`, on a Map with no Ore but what `ore`
+   * puts there. It has the Harvesters it wants, and its HQ is busy, so
+   * nothing is held back for a Harvester or a Building.
+   */
+  function wouldTrain(credits: number, ore: number): UnitKind[] {
+    const match = stagedBase(BUILD_ORDER_DONE, SITES);
+    for (let i = 0; i < 3; i++) addTestUnit(match, 0, "harvester", { x: 4 + i, y: 10 });
+    setTestCredits(match, 0, PLENTY);
+    expect(issueCommand(match, 0, { type: "startBuilding", kind: "turret" })).toEqual({ ok: true });
+    setTestOre(match, ORE, ore);
+    setTestCredits(match, 0, credits);
+    advanceTick(match);
+    const view = getPlayerView(match, 0);
+    expect(view.map.ore.some((amount) => amount > 0)).toBe(ore > 0);
+    return trainCommands(view, FIRST_WAVE_OUT).flatMap((c) => (c.type === "train" ? [c.kind] : []));
+  }
+
+  it("saves for the Tank while it knows of Ore", () => {
+    expect(wouldTrain(SHORT_OF_A_TANK, 500)).toEqual([]);
+  });
+
+  it("goes on with the Units it can pay for once it knows of no Ore and carries none, as no more Credits are to come", () => {
+    const kinds = wouldTrain(SHORT_OF_A_TANK, 0);
+    expect(kinds).not.toContain("tank");
+    expect(kinds).toContain("rocketGunner");
+    expect(kinds).toContain("raider");
+  });
+
+  it("still trains the Tank it can pay for outright with no Ore known", () => {
+    expect(wouldTrain(UNIT_STATS.tank.cost, 0)).toEqual(["tank"]);
   });
 });
 

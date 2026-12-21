@@ -214,6 +214,11 @@ function nonFightersWanted(view: PlayerView): UnitKind[] {
     .map(({ kind }) => kind);
 }
 
+/** Whether more Credits are still to come: the Player knows of Ore, or a Harvester of its own carries some. */
+function creditsToCome(view: PlayerView): boolean {
+  return view.units.some((u) => u.owner === view.playerId && u.cargo > 0) || view.map.ore.some((amount) => amount > 0);
+}
+
 /**
  * The share of its army the Opponent keeps as each of the kinds it mixes in
  * beside its Riflemen and Raiders. The tuning file's numbers unless a caller
@@ -250,6 +255,9 @@ const MIXED_IN: readonly { readonly kind: keyof ArsenalShares; readonly inPlaceO
  * wave a much smaller army at home behind it, and the opening of a Match is to
  * be what it was. A kind that is locked takes no turn (the Rocket Gunner
  * while there is no Vehicle Factory), so the Barracks goes on with Riflemen.
+ * Nor does one that cannot be paid for when no more Credits are to come: a
+ * Tank saved for then would hold every cheaper Unit back for good, and two
+ * Opponents out of Ore stood facing each other with Credits unspent.
  */
 function armyWanted(view: PlayerView, waves: WaveNeeds, arsenal: ArsenalShares): UnitKind[] {
   const riflemen = owned(view, "rifleman");
@@ -259,7 +267,11 @@ function armyWanted(view: PlayerView, waves: WaveNeeds, arsenal: ArsenalShares):
   if (army >= OPPONENT.mostArmy) return [];
   const turns: readonly UnitKind[] = raiders * 2 < riflemen ? RAIDER_FIRST : RIFLEMAN_FIRST;
   if (!waves.firstWaveSent) return [...turns];
-  const taking = mixedIn.filter(({ kind, has }) => has < arsenal[kind] * army && !view.locked.units[kind]);
+  const canSaveFor = creditsToCome(view);
+  const taking = mixedIn.filter(
+    ({ kind, has }) =>
+      has < arsenal[kind] * army && !view.locked.units[kind] && (canSaveFor || view.credits >= UNIT_STATS[kind].cost),
+  );
   const taken = new Set(taking.map(({ inPlaceOf }) => inPlaceOf));
   return [...taking.map(({ kind }) => kind), ...turns.filter((kind) => !taken.has(kind))];
 }
