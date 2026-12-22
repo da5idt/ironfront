@@ -22,7 +22,7 @@ import {
 } from "../sim";
 import { hqCentre, isOpenGround, ownBuildings, ownPassengers, type Standing } from "./base";
 import { createCarrierMemory, driveToParking, isParked, ownCarriers, parkCommands, recall } from "./carrier";
-import { type ArsenalShares, buildCommands, rallyCommands, rallyPoint, trainCommands, TUNED_ARSENAL, type WaveNeeds } from "./economy";
+import { type ArsenalShares, buildCommands, createPlacementMemory, rallyCommands, rallyPoint, trainCommands, TUNED_ARSENAL, type WaveNeeds } from "./economy";
 import { type DangerMemory, harvestCommands, type PassedOver, rememberDanger } from "./harvesting";
 import { createMedicMemory, createTendMemory, medicCommands, tendCommands } from "./support";
 import { drawsFire, enemyTargets, enemyWall, wallInTheWay } from "./walls";
@@ -117,7 +117,7 @@ type Wave = BoardingWave | WaveOut;
 export function createOpponent(playerId: PlayerId, seed: number, arsenal: ArsenalShares = TUNED_ARSENAL): Opponent {
   const notes = new Map<EntityId, UnitNotes>();
   const buildingHp = new Map<EntityId, number>();
-  const placeFailures = { count: 0 };
+  const placeFailures = createPlacementMemory();
   // Its own generator, apart from the Match's, so its choices never disturb the
   // Simulation's and a Match with an Opponent replays exactly from the two seeds.
   const rng: Rng = createRng(seed);
