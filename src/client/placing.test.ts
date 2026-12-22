@@ -10,8 +10,8 @@ import {
   type PlayerView,
 } from "../sim";
 import { openMap } from "../sim/testing/maps";
-import { addTestUnit, setTestCredits } from "../sim/testing/setup";
-import { lineHint, placedByDragging, placingLinePreview, placingLineRelease, placingMapClick, placingPreview } from "./placing";
+import { addTestBuilding, addTestUnit, setTestCredits } from "../sim/testing/setup";
+import { BLOCKED_PLACEMENT_HINT, blockedPlacementNews, lineHint, placedByDragging, placingLinePreview, placingLineRelease, placingMapClick, placingPreview } from "./placing";
 
 /** A Match whose HQ has a Barracks ready to place. */
 function readyBarracks(): Match {
@@ -189,5 +189,59 @@ describe("the words under a line of Walls", () => {
     );
     const hq = view.buildings.find((b) => b.kind === "hq")!;
     expect(lineHint(placingLinePreview(view, "wall", { x: hq.x, y: hq.y }, { x: hq.x + 4, y: hq.y }))).toBe("Can't build there");
+  });
+});
+
+describe("being told that a placement was blocked", () => {
+  /**
+   * A Barracks placed half in Fog of War on a Wall of the other Player that
+   * went up out of sight: the staging of the Simulation's own tests.
+   */
+  function blockedBarracks(): Match {
+    const match = createMatch(openMap(50, 40), 1);
+    addTestBuilding(match, 0, "barracks", { x: 0, y: 6 });
+    const scout = addTestUnit(match, 0, "rifleman", { x: 4, y: 12 });
+    advanceTick(match);
+    issueCommand(match, 0, { type: "startBuilding", kind: "barracks" });
+    issueCommand(match, 0, { type: "move", unitIds: [scout], target: { x: 4, y: 3 } });
+    for (let t = 0; t < BUILDING_STATS.barracks.buildTicks; t++) advanceTick(match);
+    addTestBuilding(match, 1, "wall", { x: 1, y: 12 });
+    const outcome = placingMapClick(getPlayerView(match, 0), "barracks", { x: 1, y: 12 }, "left");
+    expect(outcome).toEqual({ type: "place", command: { type: "placeBuilding", at: { x: 0, y: 11 } } });
+    expect(issueCommand(match, 0, { type: "placeBuilding", at: { x: 0, y: 11 } })).toEqual({ ok: true });
+    return match;
+  }
+
+  it("has nothing to tell in a view with no blocked placement", () => {
+    const match = readyBarracks();
+    expect(blockedPlacementNews(getPlayerView(match, 0), null)).toBeNull();
+    issueCommand(match, 0, { type: "placeBuilding", at: { x: 0, y: 6 } });
+    expect(blockedPlacementNews(getPlayerView(match, 0), null)).toBeNull();
+  });
+
+  it("tells of a blocked placement once, though the views of two Ticks list it", () => {
+    const match = blockedBarracks();
+    const tick = getPlayerView(match, 0).tick;
+    expect(blockedPlacementNews(getPlayerView(match, 0), null)).toBe(tick);
+    expect(blockedPlacementNews(getPlayerView(match, 0), tick)).toBeNull();
+    advanceTick(match);
+    expect(getPlayerView(match, 0).blockedPlacements).toHaveLength(1);
+    expect(blockedPlacementNews(getPlayerView(match, 0), tick)).toBeNull();
+    // Seen first only after the Tick: still told.
+    expect(blockedPlacementNews(getPlayerView(match, 0), null)).toBe(tick);
+  });
+
+  it("tells of a later one after an earlier one was told, and nothing to the other Player", () => {
+    const match = blockedBarracks();
+    const view = getPlayerView(match, 0);
+    expect(blockedPlacementNews(view, view.tick - 500)).toBe(view.tick);
+    expect(blockedPlacementNews(getPlayerView(match, 1), null)).toBeNull();
+  });
+
+  it("says what the Simulation says of a spot it rejects for the same reason", () => {
+    const match = readyBarracks();
+    const onHq = issueCommand(match, 0, { type: "placeBuilding", at: { x: 1, y: 1 } });
+    expect(onHq).toEqual({ ok: false, reason: BLOCKED_PLACEMENT_HINT.toLowerCase() });
+    expect(BLOCKED_PLACEMENT_HINT).toBe("Something is in the way");
   });
 });

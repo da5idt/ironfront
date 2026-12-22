@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type BuildingView, type TrainingView, TRAINS } from "../sim";
 import { buildButtons } from "./buildPanel";
-import { computeLayout, MENU_SLOTS } from "./layout";
+import { computeLayout, TRAIN_MENU_SLOTS } from "./layout";
 import { sellButton, sellKeyCommand, sellTarget, type SellView } from "./sellPanel";
 import { trainButtons } from "./trainPanel";
 
@@ -76,12 +76,15 @@ describe("the Sell button", () => {
   });
 
   it("is alone at the top of the menu for a Building that trains nothing", () => {
-    expect(sellButton(AREA, "turret")).toEqual(buildButtons(AREA)[0]!.rect);
-    expect(sellButton(AREA, "refinery")).toEqual(buildButtons(AREA)[0]!.rect);
+    const top = trainButtons(AREA, "barracks")[0]!.rect;
+    expect(sellButton(AREA, "turret")).toEqual(top);
+    expect(sellButton(AREA, "refinery")).toEqual(top);
+    // Where the build menu's top button starts, under a heading as tall as the tab row.
+    expect(top.y).toBe(buildButtons(AREA, "base")[0]!.rect.y);
   });
 
   it("has a place of its own in every menu: the layout counts it with the longest train menu", () => {
-    for (const kinds of Object.values(TRAINS)) expect(MENU_SLOTS).toBeGreaterThanOrEqual(kinds.length + 1);
+    for (const kinds of Object.values(TRAINS)) expect(TRAIN_MENU_SLOTS).toBeGreaterThanOrEqual(kinds.length + 1);
   });
 
   it("ends above the sound strip under every train menu, on every window the game is laid out for", () => {

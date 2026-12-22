@@ -9,7 +9,7 @@ import {
   planBuildingLine,
   TICKS_PER_SECOND,
 } from "./index";
-import { addTestBuilding, addTestUnit, run, runUntil, setTestCredits, snapshot, stage } from "./testing/setup";
+import { addTestBuilding, addTestUnit, removeTestBuilding, run, runUntil, setTestCredits, snapshot, stage } from "./testing/setup";
 import { laidInLines } from "./tuning";
 
 // stage() is an open 50 by 40 Map with the starting bases in its corners:
@@ -164,11 +164,55 @@ describe("a line of Walls and Fog of War", () => {
     expect(plan.cells.map((c) => c.state)).toEqual(["placed", "placed", "placed", "placed", "placed"]);
   });
 
-  it("stops the Command at a Building the Player has not seen, charging only for the Walls before it", () => {
+  it("lays the line at its full length over a Building the Player has not seen: only that Wall fails and only its cost comes back", () => {
     const match = unseenWallOnTheLine();
+    const tick = getPlayerView(match, 0).tick;
+    expect(issueCommand(match, 0, line({ x: 4, y: 12 }, { x: 8, y: 12 }))).toEqual({ ok: true });
+    // A gap where the unseen Wall stands, and the line goes on beyond it.
+    expect(walls(match)).toEqual(row(12, 4, 5, 7, 8));
+    // Four more Walls charged as planned, and the blocked one's price back.
+    expect(credits(match)).toBe(1000 - 4 * WALL + WALL);
+    expect(getPlayerView(match, 0).production).toBeNull();
+    expect(getPlayerView(match, 0).blockedPlacements).toEqual([
+      { kind: "wall", owner: 0, x: 6, y: 12, width: 1, height: 1, tick },
+    ]);
+    expect(getPlayerView(match, 1).blockedPlacements).toEqual([]);
+  });
+
+  it("accepts a line whose first Cell holds a Building the Player has not seen: the Wall the HQ built fails and its cost comes back", () => {
+    const match = unseenWallOnTheLine();
+    expect(issueCommand(match, 0, line({ x: 6, y: 12 }, { x: 8, y: 12 }))).toEqual({ ok: true });
+    expect(walls(match)).toEqual(row(12, 7, 8));
+    expect(credits(match)).toBe(1000 - 2 * WALL + WALL);
+    expect(getPlayerView(match, 0).production).toBeNull();
+    expect(getPlayerView(match, 0).blockedPlacements).toMatchObject([{ kind: "wall", x: 6, y: 12 }]);
+  });
+
+  it("accepts one Wall on a Building the Player has not seen: nothing is placed and its cost comes back", () => {
+    const match = unseenWallOnTheLine();
+    expect(issueCommand(match, 0, { type: "placeBuilding", at: { x: 6, y: 12 } })).toEqual({ ok: true });
+    expect(walls(match)).toEqual([]);
+    expect(credits(match)).toBe(1000 + WALL);
+    expect(getPlayerView(match, 0).production).toBeNull();
+    expect(getPlayerView(match, 0).blockedPlacements).toMatchObject([{ kind: "wall", x: 6, y: 12 }]);
+  });
+
+  it("plans from what the Player remembers: a line stops at a Wall it saw there, though that Wall has gone since", () => {
+    const match = wallReady(1000);
+    addTestBuilding(match, 0, "barracks", { x: 0, y: 6 });
+    const scout = addTestUnit(match, 0, "rifleman", { x: 4, y: 12 });
+    addTestBuilding(match, 1, "wall", { x: 6, y: 12 });
+    run(match, 1);
+    issueCommand(match, 0, { type: "move", unitIds: [scout], target: { x: 4, y: 3 } });
+    runUntil(match, () => getPlayerView(match, 0).map.visibility[12 * 50 + 6] === "fogged");
+    const seen = getPlayerView(match, 0).buildings.find((b) => b.owner === 1 && b.x === 6 && b.y === 12)!;
+    expect(seen.remembered).toBe(true);
+    removeTestBuilding(match, seen.id);
+    run(match, 1);
     expect(issueCommand(match, 0, line({ x: 4, y: 12 }, { x: 8, y: 12 }))).toEqual({ ok: true });
     expect(walls(match)).toEqual(row(12, 4, 5));
-    expect(credits(match)).toBe(1000 - 50);
+    expect(credits(match)).toBe(1000 - WALL);
+    expect(getPlayerView(match, 0).blockedPlacements).toEqual([]);
   });
 
   it("moves an enemy Unit the Player cannot see off the line, and builds through", () => {

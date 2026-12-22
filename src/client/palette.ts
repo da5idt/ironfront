@@ -36,6 +36,9 @@ export const BUTTON_COST = "#f0c040";
 export const BUTTON_READY_EDGE = "#5fd35f";
 /** A locked button's reason, and its frame for a moment after it is pressed: warm, so it stands out of the greyed text without reading as an alarm. */
 export const BUTTON_LOCKED = "#d9a760";
+/** A build tab that is not on show: darker than a button, with its name dimmed but still plain to read. */
+export const TAB_AWAY_BG = "#181c24";
+export const TAB_AWAY_TEXT = "#9aa1ac";
 /** The frame round the button of the Building being placed. */
 export const BUTTON_PLACING_EDGE = "#f4f4a0";
 /** The sound strip: lit and unlit steps of a volume level, and a muted channel's mark. */
@@ -65,3 +68,6 @@ export const SCREEN_TONES = { good: "#7fe07f", bad: "#f06a55", neutral: "#f2f2f2
 export const HELP_HEADING = "#f0c040";
 export const HELP_DOES = "#c8ccd2";
 export const HELP_ROW_TINT = "rgba(255, 255, 255, 0.04)";
+/** The help screen's scroll bar, and the groove it runs in. */
+export const HELP_SCROLL_BAR = "#6b717b";
+export const HELP_SCROLL_GROOVE = "#0d1014";

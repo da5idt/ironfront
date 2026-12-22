@@ -26,10 +26,10 @@
 <h2>Your first minutes</h2>
 <ol>
   <li>You start with an HQ, a Refinery, one Harvester, two Riflemen and <span data-stat="startingCredits">2,500</span> Credits. The Harvester goes to work by itself.</li>
-  <li>Build a <b>Barracks</b> first (<kbd>X</kbd>), select it and train Riflemen.</li>
-  <li>Add a <b>Turret</b> or two (<kbd>V</kbd>) on the side of your base that faces the river.</li>
+  <li>Build a <b>Barracks</b> first (<kbd>C</kbd>), select it and train Riflemen.</li>
+  <li>Add a <b>Turret</b> or two (<kbd>Tab</kbd> for the Defence tab, then <kbd>Z</kbd>) on the side of your base that faces the river.</li>
   <li>Grow your income. A second <b>Refinery</b> (<kbd>Z</kbd>) comes with a free Harvester, and Ore is your only income.</li>
-  <li>Save for a <b>Vehicle Factory</b> (<kbd>C</kbd>) for Raiders, more Harvesters, Troop Carriers and Tanks.</li>
+  <li>Save for a <b>Vehicle Factory</b> (<kbd>V</kbd>, back on the Base tab) for Raiders, more Harvesters, Troop Carriers and Tanks.</li>
   <li>Expect the first attack about four and a half minutes in. Each attack after that is bigger.</li>
 </ol>
 
@@ -37,23 +37,24 @@
 
 <h2>Building and training</h2>
 <ul>
+  <li><b>Tabs:</b> the build buttons are on two tabs, <b>Base</b> and <b>Defence</b>. Click a tab or press <kbd>Tab</kbd> to show the other one; the keys <kbd>Z</kbd> to <kbd>N</kbd> press the buttons of the tab on show, and the panel stays on the tab you left it on.</li>
   <li><b>Build:</b> click a build button in the side panel, or press its key. The HQ builds one Building at a time, and the Credits are paid when it starts.</li>
-  <li><b>Place:</b> when the Building is ready, click its button or press its key again to put it on the cursor, then click the Map. It must go close to a Building you already have. Right-click or <kbd>Esc</kbd> puts it back. A Wall can be laid as a line: see Walls below.</li>
+  <li><b>Place:</b> when the Building is ready, click its button or press its key again to put it on the cursor, then click the Map. If its tab is not the one on show, that tab is marked in green until the Building is placed or cancelled. It must go close to a Building you already have. Right-click or <kbd>Esc</kbd> puts it back. A spot is judged by what you can see or remember of it: if a Building you could not see stands there, yours is not placed, its cost comes back and the bottom of the Map says <b>Something is in the way</b>. A Wall can be laid as a line: see Walls below.</li>
   <li><b>Train:</b> click a Barracks, Vehicle Factory or Hospital. The side panel then shows what it trains, on the same keys. Each Building has its own short queue.</li>
   <li><b>Rally point:</b> with one of those Buildings selected, right-click the Map to say where its new Units gather.</li>
 </ul>
 
 <h3>Buildings</h3>
 <div class="table-wrap"><table>
-  <thead><tr><th>Building</th><th>Key</th><th class="num">Credits</th><th>What it does</th></tr></thead>
+  <thead><tr><th>Building</th><th>Tab</th><th>Key</th><th class="num">Credits</th><th>What it does</th></tr></thead>
   <tbody>
-    <tr><td>Refinery</td><td><kbd>Z</kbd></td><td class="num" data-stat="refinery.cost">1,200</td><td>Where Harvesters unload Ore for Credits. Each one comes with a free Harvester.</td></tr>
-    <tr><td>Barracks</td><td><kbd>X</kbd></td><td class="num" data-stat="barracks.cost">400</td><td>Trains Riflemen and Rocket Gunners.</td></tr>
-    <tr><td>Vehicle Factory</td><td><kbd>C</kbd></td><td class="num" data-stat="vehicleFactory.cost">1,500</td><td>Trains Raiders, Harvesters, Mechanics, Troop Carriers and Tanks.</td></tr>
-    <tr><td>Turret</td><td><kbd>V</kbd></td><td class="num" data-stat="turret.cost">500</td><td>Defends by itself: it attacks enemy Units in range.</td></tr>
-    <tr><td>Hospital</td><td><kbd>B</kbd></td><td class="num" data-stat="hospital.cost">800</td><td>Trains Medics.</td></tr>
-    <tr><td>Power Plant</td><td><kbd>N</kbd></td><td class="num" data-stat="powerPlant.cost">600</td><td>Supplies <span data-stat="supply.powerPlant">100</span> power.</td></tr>
-    <tr><td>Wall</td><td><kbd>,</kbd></td><td class="num" data-stat="wall.cost">50</td><td>Takes one Cell and blocks every Unit, yours too. Shots pass over it.</td></tr>
+    <tr><td>Refinery</td><td>Base</td><td><kbd>Z</kbd></td><td class="num" data-stat="refinery.cost">1,200</td><td>Where Harvesters unload Ore for Credits. Each one comes with a free Harvester.</td></tr>
+    <tr><td>Power Plant</td><td>Base</td><td><kbd>X</kbd></td><td class="num" data-stat="powerPlant.cost">600</td><td>Supplies <span data-stat="supply.powerPlant">100</span> power.</td></tr>
+    <tr><td>Barracks</td><td>Base</td><td><kbd>C</kbd></td><td class="num" data-stat="barracks.cost">400</td><td>Trains Riflemen and Rocket Gunners.</td></tr>
+    <tr><td>Vehicle Factory</td><td>Base</td><td><kbd>V</kbd></td><td class="num" data-stat="vehicleFactory.cost">1,500</td><td>Trains Raiders, Harvesters, Mechanics, Troop Carriers and Tanks.</td></tr>
+    <tr><td>Hospital</td><td>Base</td><td><kbd>B</kbd></td><td class="num" data-stat="hospital.cost">800</td><td>Trains Medics.</td></tr>
+    <tr><td>Turret</td><td>Defence</td><td><kbd>Z</kbd></td><td class="num" data-stat="turret.cost">500</td><td>Defends by itself: it attacks enemy Units in range.</td></tr>
+    <tr><td>Wall</td><td>Defence</td><td><kbd>X</kbd></td><td class="num" data-stat="wall.cost">50</td><td>Takes one Cell and blocks every Unit, yours too. Shots pass over it.</td></tr>
   </tbody>
 </table></div>
 
@@ -74,7 +75,7 @@
 <p>Your HQ supplies <span data-stat="supply.hq">50</span> power and each Power Plant <span data-stat="supply.powerPlant">100</span>. A Refinery draws <span data-stat="draw.refinery">30</span>, a Barracks <span data-stat="draw.barracks">20</span>, a Vehicle Factory <span data-stat="draw.vehicleFactory">40</span>, a Turret <span data-stat="draw.turret">20</span> and a Hospital <span data-stat="draw.hospital">20</span>. The power line under the minimap shows what you draw against what you supply, and each build button shows what its Building would add. The line turns red and says "short" when you draw more than you supply, and you hear "Power is running short" once as it happens. While you are short of power your HQ builds and your Buildings train at half speed, and your Turrets fire half as often; your Units are not slowed and nothing is cancelled. Build another Power Plant, or sell a Building that draws, and everything is back to full speed at once. A damaged Power Plant supplies as much as a whole one, and a destroyed one supplies nothing. You cannot see the other Player's power.</p>
 
 <h3>Walls</h3>
-<p>A Wall costs <span data-stat="wall.cost">50</span> Credits, takes one Cell and has <span data-stat="wall.maxHp">300</span> health. It blocks every Unit, yours as well, so leave a gap where you want a gate; shots pass over it. Walls side by side are drawn joined. With a Wall on the cursor, click to place that one, or hold the mouse button on the first Cell, drag along a row or column and let go on the last to lay a straight line; a slanted drag keeps to whichever of the two it runs farther along. The first Wall is the one the HQ built, and each further Wall is paid for as it goes down. While you drag, every Cell of the line shows green where a Wall will be placed, red from the first Cell that cannot take one and amber from the first your Credits do not reach, and the bottom of the Map says how many Walls go down and what they cost. The line stops at the first red or amber Cell and you pay only for the Walls placed. Right-click or <kbd>Esc</kbd> while dragging lays nothing. A Wall may stand up to <span data-stat="wall.placementGap">6</span> Cells from one of your other Buildings, but nothing can be placed by counting from a Wall, so a line of them does not carry your base across the Map. Units and Turrets do not fire at a Wall by themselves: right-click one to attack it. A Wall draws no power, a Mechanic Repairs it, and you can sell it like any Building. A Player whose only Buildings left are Walls has lost.</p>
+<p>A Wall costs <span data-stat="wall.cost">50</span> Credits, takes one Cell and has <span data-stat="wall.maxHp">300</span> health. It blocks every Unit, yours as well, so leave a gap where you want a gate; shots pass over it. Walls side by side are drawn joined. With a Wall on the cursor, click to place that one, or hold the mouse button on the first Cell, drag along a row or column and let go on the last to lay a straight line; a slanted drag keeps to whichever of the two it runs farther along. The first Wall is the one the HQ built, and each further Wall is paid for as it goes down. While you drag, every Cell of the line shows green where a Wall will be placed, red from the first Cell that cannot take one and amber from the first your Credits do not reach, and the bottom of the Map says how many Walls go down and what they cost. The line stops at the first red or amber Cell and you pay only for the Walls placed. A Wall of the line that meets a Building you could not see is left out, its cost comes back, and the Walls after it are placed all the same. Right-click or <kbd>Esc</kbd> while dragging lays nothing. A Wall may stand up to <span data-stat="wall.placementGap">6</span> Cells from one of your other Buildings, but nothing can be placed by counting from a Wall, so a line of them does not carry your base across the Map. Units and Turrets do not fire at a Wall by themselves: right-click one to attack it. A Wall draws no power, a Mechanic Repairs it, and you can sell it like any Building. A Player whose only Buildings left are Walls has lost.</p>
 
 <h3>Units</h3>
 <div class="table-wrap"><table>
@@ -114,16 +115,17 @@
 <div class="table-wrap"><table>
   <thead><tr><th>Key</th><th>What it does</th></tr></thead>
   <tbody>
-    <tr><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> <kbd>B</kbd> <kbd>N</kbd> <kbd>,</kbd></td><td>Press the side panel's buttons, top to bottom.</td></tr>
+    <tr><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> <kbd>B</kbd> <kbd>N</kbd></td><td>Press the side panel's buttons on show, top to bottom: those of the build tab on show, or of the selected Building.</td></tr>
+    <tr><td><kbd>Tab</kbd></td><td>Show the other build tab: Base or Defence.</td></tr>
     <tr><td><kbd>1</kbd> to <kbd>9</kbd></td><td>Select a Control Group.</td></tr>
     <tr><td><kbd>Shift</kbd> + <kbd>1</kbd> to <kbd>9</kbd></td><td>Save the selected Units as that Control Group.</td></tr>
     <tr><td><kbd>A</kbd>, then left-click</td><td>Attack-move: the Units go there and stop to fight any enemy that comes into range on the way.</td></tr>
     <tr><td><kbd>S</kbd></td><td>Stop the selected Units.</td></tr>
     <tr><td><kbd>U</kbd></td><td>Unload the selected Troop Carriers.</td></tr>
     <tr><td><kbd>Delete</kbd> or <kbd>Backspace</kbd></td><td>Sell the selected Building: it is gone at once and half its cost comes back. Units still queued in it are refunded in full. The HQ cannot be sold. The side panel's Sell button does the same.</td></tr>
-    <tr><td>Arrow keys</td><td>Scroll the Map.</td></tr>
+    <tr><td>Arrow keys</td><td>Scroll the Map, or the help screen while it is open.</td></tr>
     <tr><td><kbd>+</kbd> and <kbd>-</kbd></td><td>Zoom in and out, in three steps.</td></tr>
-    <tr><td><kbd>H</kbd></td><td>Open or close the help screen, which lists these keys in the game. The Match stands still while it is open.</td></tr>
+    <tr><td><kbd>H</kbd></td><td>Open or close the help screen, which lists these keys in the game. The Match stands still while it is open. In a window too short for all of it, the mouse wheel and the arrow keys scroll it.</td></tr>
     <tr><td><kbd>P</kbd></td><td>Pause.</td></tr>
     <tr><td><kbd>Esc</kbd></td><td>Close the help screen, or back out of placing a Building or an Attack-move. With nothing to back out of, pause.</td></tr>
     <tr><td><kbd>M</kbd></td><td>Mute all sound.</td></tr>

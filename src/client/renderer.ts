@@ -6,6 +6,7 @@ import { PixelWorld } from "./art/pixelWorld";
 import { ART_CELL_PX } from "./art/terrainArt";
 import { UnitPainter } from "./art/unitPainter";
 import { drawBuildPanel } from "./buildPanelPainter";
+import type { BuildTabId } from "./buildTabs";
 import { type Camera, mapToScreen, type Size } from "./camera";
 import type { Layout, Rect } from "./layout";
 import type { HelpScreen } from "./help";
@@ -51,6 +52,8 @@ export interface Overlay {
   readonly hint: string | null;
   /** The footprint preview while placing a finished Building. */
   readonly placement: PlacingPreview | null;
+  /** The build tab on show in the side panel while it shows the HQ's build menu. */
+  readonly buildTab: BuildTabId;
   /** The finished Building the person is placing, wherever the mouse is; its button shows it. */
   readonly placing: BuildingKind | null;
   /** The locked build or train button the person has just pressed, for as long as its frame stays lit; null for none. */
@@ -143,7 +146,7 @@ export class Renderer {
     const sellable = sellableOf(view, overlay.selectedBuilding);
     if (trainer) drawTrainPanel(ctx, view.credits, trainer, layout.buttons, (kind) => this.units.icon(kind, view.playerId), view.locked.units, overlay.pressedLocked);
     else if (sellable) drawSellHeading(ctx, sellable, layout.buttons);
-    else drawBuildPanel(ctx, view, layout.buttons, overlay.placing, (kind) => this.buildings.icon(kind, view.playerId), overlay.pressedLocked);
+    else drawBuildPanel(ctx, view, layout.buttons, overlay.buildTab, overlay.placing, (kind) => this.buildings.icon(kind, view.playerId), overlay.pressedLocked);
     if (sellable) drawSellButton(ctx, sellable, layout.buttons);
     drawSoundStrip(ctx, overlay.sound, layout.soundStrip);
     if (overlay.alert) drawAlertBanner(ctx, overlay.alert, mapView);

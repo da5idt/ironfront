@@ -22,10 +22,10 @@ import {
 } from "../sim";
 import { hqCentre, isOpenGround, ownBuildings, ownPassengers, type Standing } from "./base";
 import { createCarrierMemory, driveToParking, isParked, ownCarriers, parkCommands, recall } from "./carrier";
-import { type ArsenalShares, buildCommands, rallyCommands, rallyPoint, trainCommands, TUNED_ARSENAL, type WaveNeeds } from "./economy";
+import { type ArsenalShares, buildCommands, createPlacementMemory, rallyCommands, rallyPoint, trainCommands, TUNED_ARSENAL, type WaveNeeds } from "./economy";
 import { type DangerMemory, harvestCommands, type PassedOver, rememberDanger } from "./harvesting";
 import { createMedicMemory, createTendMemory, medicCommands, tendCommands } from "./support";
-import { drawsFire, enemyTargets, enemyWall, wallInTheWay } from "./walls";
+import { drawsFire, enemyTargets, enemyWall, inTheWay } from "./walls";
 import { chooseWave, DEFEND_RADIUS, distanceTo, distanceToCell, nearest, STUCK_THINKS, waveReady, waveThreshold } from "./tactics";
 
 // The Computer Opponent. It plays by the person's rules: it reads only its own
@@ -54,7 +54,7 @@ interface UnitNotes {
   /** Thinks in a row it has not moved (and, for a Harvester, its cargo not changed). */
   still: number;
   /** Times a wave has found it standing idle short of the goal it was last sent at. */
-  short: number;
+  endedShort: number;
 }
 
 /** How near the gathering point a wave Unit counts as arrived. */
@@ -117,7 +117,7 @@ type Wave = BoardingWave | WaveOut;
 export function createOpponent(playerId: PlayerId, seed: number, arsenal: ArsenalShares = TUNED_ARSENAL): Opponent {
   const notes = new Map<EntityId, UnitNotes>();
   const buildingHp = new Map<EntityId, number>();
-  const placeFailures = { count: 0 };
+  const placeFailures = createPlacementMemory();
   // Its own generator, apart from the Match's, so its choices never disturb the
   // Simulation's and a Match with an Opponent replays exactly from the two seeds.
   const rng: Rng = createRng(seed);
@@ -131,6 +131,11 @@ export function createOpponent(playerId: PlayerId, seed: number, arsenal: Arsena
   let homeExplored = false;
   /** The Walls a wave has been set on and that stood at the last think. */
   const breaching = new Set<EntityId>();
+  /**
+   * The Cells, as indexes, a wave Unit has been sent to for a look at what stands there. None is gone to
+   * twice until a Wall is down, so the looking ends: a wave that learns nothing by it is not walked up and down.
+   */
+  const looked = new Set<number>();
   const danger: DangerMemory = new Map();
   const fields = new Map<EntityId, CellPos>();
   const passedOver: PassedOver = new Map();
@@ -148,7 +153,7 @@ export function createOpponent(playerId: PlayerId, seed: number, arsenal: Arsena
   function note(u: UnitView): UnitNotes {
     let n = notes.get(u.id);
     if (!n) {
-      n = { role: "home", target: null, lastX: u.x, lastY: u.y, lastCargo: u.cargo, still: 0, short: 0 };
+      n = { role: "home", target: null, lastX: u.x, lastY: u.y, lastCargo: u.cargo, still: 0, endedShort: 0 };
       notes.set(u.id, n);
       return n;
     }
@@ -361,6 +366,8 @@ export function createOpponent(playerId: PlayerId, seed: number, arsenal: Arsena
     const waveTickBefore = lastWaveTick;
     wavesSent++;
     lastWaveTick = view.tick;
+    // What the last wave went to see may have changed since.
+    looked.clear();
     for (const u of sent) notes.get(u.id)!.role = "wave";
     // One Troop Carrier at most, and only one waiting at home: the wave is never held up for one.
     const carrier = ownCarriers(view).find((c) => isParked(carriers, c));
@@ -460,13 +467,20 @@ export function createOpponent(playerId: PlayerId, seed: number, arsenal: Arsena
    * the Building itself, or, when the Player has seen no way to it, to attack
    * the Wall that stands in the way; once a Wall the wave was set on is down,
    * the wave goes on by Attack-move. A Unit that ends short again and again is
-   * taken to have no way, whatever is remembered of ground now out of sight.
+   * taken to have no way, whatever is remembered of ground now out of sight;
+   * one that then knows no Wall in its way either goes to the first Cell of
+   * its route that is out of sight and sees what stands there, and when no
+   * such Cell is left it is set on the goal again as before.
    */
   function waveCommands(view: PlayerView, units: readonly UnitView[]): Command[] {
     const enemyBuildings = enemyTargets(view);
     // One Wall down is a way in for the whole wave: nobody goes on shooting at the Wall beside it.
     const wayOpened = [...breaching].some((id) => !enemyWall(view, id));
-    if (wayOpened) breaching.clear();
+    if (wayOpened) {
+      breaching.clear();
+      // The Walls behind the one that fell may be news as well.
+      looked.clear();
+    }
     const turrets = enemyBuildings.filter((b) => b.kind === "turret");
     const goals = new Map<EntityId, BuildingView>();
     /** Units to send toward each goal by Attack-move, by the goal's id. */
@@ -475,6 +489,8 @@ export function createOpponent(playerId: PlayerId, seed: number, arsenal: Arsena
     const closingIn = new Map<EntityId, EntityId[]>();
     /** Units to set on a Wall that stands in their way, by the Wall's id. */
     const breaches = new Map<EntityId, EntityId[]>();
+    /** Units to send for a look at a Cell of their route that is out of sight, by the Cell's index. */
+    const looks = new Map<number, { readonly at: CellPos; readonly unitIds: EntityId[] }>();
     for (const u of units) {
       const goal = nearest(turrets, u, TURRET_REACH) ?? nearest(enemyBuildings, u);
       if (!goal) continue;
@@ -484,17 +500,25 @@ export function createOpponent(playerId: PlayerId, seed: number, arsenal: Arsena
       const standsIdle = n.still >= STUCK_THINKS && !(wall ? inRange(view, u, wall.id) : hasEnemyInRange(view, u));
       if (wall ? !wayOpened && !standsIdle : !isNewGoal && !standsIdle) continue;
       // Idle again on the goal it was already sent at: the way remembered is not one the Unit finds.
-      n.short = standsIdle && !isNewGoal ? n.short + 1 : 0;
-      const inTheWay = standsIdle ? wallInTheWay(view, u, goal, n.short >= OPPONENT.wallDoubtStands) : null;
-      if (inTheWay) {
-        n.target = inTheWay.id;
+      n.endedShort = standsIdle && !isNewGoal ? n.endedShort + 1 : 0;
+      const trusted = n.endedShort >= OPPONENT.wallDoubtStands ? "inSight" : "remembered";
+      const blocked = standsIdle ? inTheWay(view, u, goal, trusted, looked) : null;
+      if (blocked && "wall" in blocked) {
+        const { id } = blocked.wall;
+        n.target = id;
         n.still = 0;
-        breaching.add(inTheWay.id);
-        breaches.set(inTheWay.id, [...(breaches.get(inTheWay.id) ?? []), u.id]);
+        breaching.add(id);
+        breaches.set(id, [...(breaches.get(id) ?? []), u.id]);
         continue;
       }
       n.target = goal.id;
       n.still = 0;
+      if (blocked) {
+        // The goal stays its goal: standing idle where it has looked, it is asked again what is in its way.
+        const cell = cellIndexIn(view.map, blocked.lookAt.x, blocked.lookAt.y);
+        looks.set(cell, { at: blocked.lookAt, unitIds: [...(looks.get(cell)?.unitIds ?? []), u.id] });
+        continue;
+      }
       goals.set(goal.id, goal);
       const group = isNewGoal ? advancing : closingIn;
       group.set(goal.id, [...(group.get(goal.id) ?? []), u.id]);
@@ -504,7 +528,10 @@ export function createOpponent(playerId: PlayerId, seed: number, arsenal: Arsena
       return { type: "attackMove", unitIds, target: cellBeside(view, goal) ?? { x: goal.x, y: goal.y } };
     });
     const attacks = [...closingIn, ...breaches].map(([targetId, unitIds]): Command => ({ type: "attack", unitIds, targetId }));
-    return [...attackMoves, ...attacks];
+    // By Attack-move, as on the way out: what it meets on the way it fights.
+    const goingToLook = [...looks.values()].map(({ at, unitIds }): Command => ({ type: "attackMove", unitIds, target: at }));
+    for (const cell of looks.keys()) looked.add(cell);
+    return [...attackMoves, ...attacks, ...goingToLook];
   }
 
   /**

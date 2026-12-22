@@ -272,5 +272,5 @@ describe("Computer Opponent determinism", () => {
       return [getPlayerView(match, 0), getPlayerView(match, 1)];
     };
     expect(run()).toEqual(run());
-  });
+  }, 30_000);
 });

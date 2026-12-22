@@ -13,7 +13,7 @@ One side in a Match, controlled either by the person playing or by the Computer 
 _Avoid_: Team, faction, army, side
 
 **Computer Opponent**:
-The Player whose decisions are made by the game. Once its first wave has set off it keeps a set share of its army as Tanks and as Rocket Gunners (tuning: `OPPONENT.tankShare`, `OPPONENT.rocketGunnerShare`), and each wave takes the same share of itself from those waiting at home; the Rocket Gunners Board its Troop Carrier with the Riflemen. It never sends a wave at a Wall: a wave is sent at Buildings that count toward Victory, and attacks a Wall only when its Attack-move ended short and the Opponent has seen no way round, then goes on once one is down.
+The Player whose decisions are made by the game. Once its first wave has set off it keeps a set share of its army as Tanks and as Rocket Gunners (tuning: `OPPONENT.tankShare`, `OPPONENT.rocketGunnerShare`), and each wave takes the same share of itself from those waiting at home; the Rocket Gunners Board its Troop Carrier with the Riflemen. It never sends a wave at a Wall: a wave is sent at Buildings that count toward Victory. A wave Unit attacks a Wall only when it stands idle short of its goal and the Opponent has seen no way round, or when it has ended short of the same goal twice (tuning: `OPPONENT.wallDoubtStands`) and no way leads there over ground the Opponent sees at that moment, whatever it remembers. The Wall is the first one it knows of on the shortest route from where the Unit stands. A Unit that has ended short twice and knows no Wall on that route goes to the first Cell of it that is out of sight, to see what stands there, and to no Cell twice until a Wall the wave attacked is down or the next wave sets off; with none left to look at it is sent at its goal again. Once a Wall the wave attacked is down, the wave goes on.
 _Avoid_: AI, bot, enemy, CPU
 
 **Parking Cell**:
@@ -140,8 +140,12 @@ A cheap Building of one Cell that the HQ builds to close a gap. It blocks every 
 _Avoid_: Fence, barrier, barricade, fortification, sandbags
 
 **Wall line**:
-Several Walls placed by one place Command that names a start Cell and an end Cell. The line runs from the start along its row or its column, whichever the end is farther along (the row when it is as far along both). The first Wall is the one the HQ built and is paid for already; each further Wall costs a Wall's price when it is placed. The line stops at the first Cell that cannot take a Wall or cannot be paid for, and nothing is placed beyond it, so a line is always one unbroken run. When the first Cell cannot take a Wall the Command is rejected and nothing is placed or charged. A start and end in one Cell is a line of one. The preview of a line is worked out by the same rule from the Player's view alone, so the Command lays less than was shown only where a Building the Player has not seen stands on the line.
+Several Walls placed by one place Command that names a start Cell and an end Cell. The line runs from the start along its row or its column, whichever the end is farther along (the row when it is as far along both). The first Wall is the one the HQ built and is paid for already; each further Wall costs a Wall's price when it is placed. The line is planned from the Player's view alone, by one rule for the preview and the Command, so the Command plans and charges exactly what was shown. The plan stops at the first Cell that, as far as the Player knows, cannot take a Wall or cannot be paid for, and nothing is planned beyond it. When the first Cell cannot take a Wall the Command is rejected and nothing is placed or charged. A start and end in one Cell is a line of one. A Wall of the plan that meets a Building the Player could not see is a blocked placement: that Wall alone is not placed and its price comes back, the first Wall's too, and the Walls after it are placed all the same, so a line can have a gap there.
 _Avoid_: Wall drag, wall run, chain, segment (a Wall of the line is a Wall)
+
+**Blocked placement**:
+A Building that did not appear where a place Command put it. Whether a Building may be placed is decided from the placing Player's view and nothing else, so a spot the Player can see or remembers to be taken is rejected at once, and a spot it believes free is accepted. If a Building that Player could not see stands on any Cell of the footprint at that moment, the placement is blocked: the Command is still accepted, the Building is not placed and is used up (it does not wait at the HQ), and its full cost comes back. The Player is told "something is in the way" by a note in its own view for one Tick (`blockedPlacements`), which says what was to be placed and where and nothing of what blocked it; the other Player is told nothing. A hidden Unit of the other Player is no block: it is moved aside as before. The Computer Opponent finds its own blocked placement from its view at its next think, and keeps off that footprint until it sees all of it.
+_Avoid_: Failed placement, bounced Building
 
 **Power**:
 What a Player's Buildings need to work. Each Building kind either **supplies** Power (the HQ a little, a Power Plant a lot), **draws** it, or does neither (tuning: `POWER`). A Player's **supply** and **draw** are the sums over its Buildings standing at that moment, never stored, and a Building's health changes neither. A Player is **short of power** while its draw is more than its supply; level is not short. While a Player is short of power its HQ's production and every one of its training queues get half a Tick's work done each Tick, so a Building or a Unit takes twice the Ticks, and its Turrets take twice their reload (tuning: `SHORT_OF_POWER.workShare`); its Units are not slowed, nothing switches off and nothing is cancelled or refunded, and all of it runs at full speed again from the Tick the Player has enough. Its owner hears of it once, on the change from enough to short. The Computer Opponent keeps itself out of it: a Power Plant comes before any Building that would leave it short, and before anything else when it is short. A Player's view carries its own supply and draw and nothing of the other Player's.
@@ -213,6 +217,14 @@ An Infantry Unit inside a Troop Carrier. It is off the Map: it holds no Cell, ca
 _Avoid_: Rider, occupant, cargo (cargo is the Ore a Harvester carries), load, garrison
 
 ## Controls
+
+**Build tab**:
+One of the two sets the side panel splits the HQ's build buttons into, so that a set fits a short window: the **Base tab** (Refinery, Power Plant, Barracks, Vehicle Factory, Hospital) and the **Defence tab** (Turret, Wall). One is on show at a time; a click on a tab or the Tab key shows the other, and the menu keys press the buttons of the tab on show. A tab that is not on show is marked while a Building on it is ready to place. Tabs belong to the person's controls, not to the Match: the Computer Opponent has none and no rule depends on them.
+_Avoid_: Page, category, group (a Control Group is something else), build menu page
+
+**Help screen**:
+The screen the help key opens over the Match, which stands still under it: every key, what the mouse does, and a few rules as notes. In a window too short for all of it, it scrolls with the mouse wheel and the arrow keys.
+_Avoid_: Help menu, manual, tutorial, cheat sheet
 
 **Passenger mark**:
 One of the small marks over a Troop Carrier of the person playing, one for each place inside: bright for a place a Passenger has taken, dark for a free one. The other Player's Troop Carriers show none.

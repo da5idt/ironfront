@@ -3,6 +3,7 @@ import {
   type BuildingKind,
   type BuildingView,
   type CellPos,
+  cellIndexIn,
   type Command,
   OPPONENT,
   type PlayerView,
@@ -12,7 +13,7 @@ import {
   type UnitKind,
 } from "../sim";
 import { hqCentre, ownBuildings, ownPassengers } from "./base";
-import { findBuildSite } from "./buildSite";
+import { findBuildSite, type Footprint } from "./buildSite";
 import { chooseOre, type DangerMemory } from "./harvesting";
 
 // The Computer Opponent's base and economy: what the HQ builds next, where it
@@ -144,13 +145,54 @@ const NO_DANGER: DangerMemory = new Map();
 /** Thinks in a row a finished Building may find no site before the HQ gives up on it. */
 const PLACE_ATTEMPTS = 30;
 
+/** What the Opponent keeps between thinks about placing its Buildings. */
+export interface PlacementMemory {
+  /** Thinks in a row the finished Building found no site. */
+  count: number;
+  /** The Building its last think placed and where, until the next think has looked for it. */
+  placedLast: (Footprint & { readonly kind: BuildingKind }) | null;
+  /**
+   * Footprints its view showed free where the Building did not appear: a
+   * Building it has not seen is on some Cell of each. One stays until the
+   * Opponent sees all of it at once, since then its view tells what is there.
+   */
+  readonly blocked: Footprint[];
+}
+
+export function createPlacementMemory(): PlacementMemory {
+  return { count: 0, placedLast: null, blocked: [] };
+}
+
+/**
+ * Finds out from the view alone whether the last think's placement was
+ * blocked: the HQ holds the Building no longer and it is not where it was
+ * put. The blocked placement itself is in one Tick's views only, and the
+ * Opponent does not think every Tick.
+ */
+function notePlacements(view: PlayerView, memory: PlacementMemory): void {
+  const put = memory.placedLast;
+  memory.placedLast = null;
+  const stands = put !== null && ownBuildings(view).some((b) => b.kind === put.kind && b.x === put.x && b.y === put.y);
+  if (put && !stands && !view.production) memory.blocked.push(put);
+  const seenWhole = (f: Footprint): boolean => {
+    for (let y = f.y; y < f.y + f.height; y++) {
+      for (let x = f.x; x < f.x + f.width; x++) if (view.map.visibility[cellIndexIn(view.map, x, y)] !== "visible") return false;
+    }
+    return true;
+  };
+  for (let i = memory.blocked.length - 1; i >= 0; i--) if (seenWhole(memory.blocked[i]!)) memory.blocked.splice(i, 1);
+}
+
 /** The HQ's next step: place what is finished, or start what comes next. */
-export function buildCommands(view: PlayerView, placeFailures: { count: number }, waves: WaveNeeds): Command[] {
+export function buildCommands(view: PlayerView, placeFailures: PlacementMemory, waves: WaveNeeds): Command[] {
+  notePlacements(view, placeFailures);
   const production = view.production;
   if (production?.ready) {
-    const at = findBuildSite(view, production.kind, siteWanted(view, production.kind));
+    const at = findBuildSite(view, production.kind, siteWanted(view, production.kind), placeFailures.blocked);
     if (at) {
       placeFailures.count = 0;
+      const { width, height } = BUILDING_STATS[production.kind];
+      placeFailures.placedLast = { kind: production.kind, x: at.x, y: at.y, width, height };
       return [{ type: "placeBuilding", at }];
     }
     placeFailures.count++;

@@ -11,6 +11,12 @@ import {
 // placement rule the person's preview uses, so it never tries a spot the
 // Simulation would refuse on what it knows.
 
+/** The Cells a Building covers or would cover. */
+export interface Footprint extends CellPos {
+  readonly width: number;
+  readonly height: number;
+}
+
 /** How far from the wanted spot to look before giving up. */
 const SEARCH_RADIUS = 12;
 
@@ -18,9 +24,11 @@ const SEARCH_RADIUS = 12;
  * The legal spot for `kind` whose footprint centre is nearest `near`, or null.
  * Ties go to the top-most, then left-most spot so the choice is the same every
  * run. On top of the placement rule it keeps a Cell of space round every
- * Building, so the base never walls its own Units in, and keeps off Ore.
+ * Building, so the base never walls its own Units in, keeps off Ore, and
+ * keeps off every footprint in `blocked`: spots the view shows free where a
+ * placement was blocked all the same.
  */
-export function findBuildSite(view: PlayerView, kind: BuildingKind, near: CellPos): CellPos | null {
+export function findBuildSite(view: PlayerView, kind: BuildingKind, near: CellPos, blocked: readonly Footprint[] = []): CellPos | null {
   const { width, height } = BUILDING_STATS[kind];
   const cx = near.x + 0.5;
   const cy = near.y + 0.5;
@@ -35,11 +43,16 @@ export function findBuildSite(view: PlayerView, kind: BuildingKind, near: CellPo
       if (!canPlaceBuilding(view, kind, at) || coversOre(view, at, width, height) || crowded(view, at, width, height)) {
         continue;
       }
+      if (blocked.some((b) => overlap(b, { x, y, width, height }))) continue;
       best = at;
       bestD = d;
     }
   }
   return best;
+}
+
+function overlap(a: Footprint, b: Footprint): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
 function coversOre(view: PlayerView, at: CellPos, width: number, height: number): boolean {

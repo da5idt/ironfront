@@ -10,7 +10,7 @@ export type { Match } from "./match";
 export type { Command, CommandResult } from "./commands";
 export type { MapDef, StartDef } from "./mapdef";
 export type { MatchStatus } from "./state";
-export type { PlayerView, UnitView, BuildingView, MapView, ShotView, TendView, PassengerView, PassengerEventView, SaleView } from "./view";
+export type { PlayerView, UnitView, BuildingView, MapView, ShotView, TendView, PassengerView, PassengerEventView, SaleView, BlockedPlacementView } from "./view";
 export type { Visibility } from "./fog";
 export * from "./types";
 export { HQ_BUILDS } from "./building";

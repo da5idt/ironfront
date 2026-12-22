@@ -22,8 +22,10 @@ export type Command =
   | { readonly type: "cancelBuilding" }
   /**
    * Places the finished Building with its top-left Cell at `at`. For a kind laid in lines (the Wall), `to` is where
-   * the line ends: it runs along the longer of the row or column from `at`, each piece after the first is paid for
-   * as it is placed, and it stops at the first Cell that cannot take one or cannot be paid for.
+   * the line ends: it runs along the longer of the row or column from `at`, each Wall after the first is paid for
+   * as it is placed, and it stops at the first Cell that cannot take one or cannot be paid for. All of it is decided
+   * from the Player's view. Where a Building that Player could not see is in the way, the Command is accepted all
+   * the same and that one Building is a blocked placement: not placed, its cost back, the Walls after it laid.
    */
   | { readonly type: "placeBuilding"; readonly at: CellPos; readonly to?: CellPos }
   | { readonly type: "train"; readonly buildingId: EntityId; readonly kind: UnitKind }

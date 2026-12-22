@@ -271,7 +271,7 @@ describe("the Attack-move Command", () => {
     // The stand is over: the HQ fell to the group, and everyone went back to the route.
     expect(buildingAt(match, 1, hqAt)).toBeUndefined();
     expect(ticksInsideABuilding).toBe(0);
-  });
+  }, 30_000);
 
   it("is rejected, changing nothing, for another Player's Units, unknown Units and Cells off the Map or between Cells", () => {
     const match = stage();

@@ -1,6 +1,6 @@
 import { type BuildingKind, type BuildingView, canSell, type Command, type EntityId, type PlayerView, TRAINS } from "../sim";
 import { menuButtonRects } from "./buildPanel";
-import type { Rect } from "./layout";
+import { type Rect, TRAIN_MENU_SLOTS } from "./layout";
 
 // Sell in the side panel: which Building a press of the Sell button or of the
 // sell key would sell, and where the button is. Pure, like buildPanel.ts and
@@ -36,5 +36,5 @@ export function sellKeyCommand(view: SellView, selectedUnits: number, selectedBu
  */
 export function sellButton(area: Rect, kind: BuildingKind): Rect {
   const trains = TRAINS[kind]?.length ?? 0;
-  return menuButtonRects(area, trains + 1)[trains]!;
+  return menuButtonRects(area, trains + 1, TRAIN_MENU_SLOTS)[trains]!;
 }
