@@ -16,7 +16,7 @@ https://da5idt.github.io/ironfront/docs/ explains the game, how to play it, the 
 
 ## Status
 
-Playable: gather ore, build a base, train Infantry and vehicles (Tanks and Rocket Gunners among them, with Medics, Mechanics and Troop Carriers in support), keep the base in power, wall it in, sell what you no longer need, and fight the Computer Opponent on one Map. `docs/retros/` and the issues track what comes next.
+Playable: gather ore, build a base, train Infantry and vehicles (Tanks and Rocket Gunners among them, with Medics, Mechanics and Troop Carriers in support), keep the base in Power, close it in with Walls, Sell what you no longer need, and fight the Computer Opponent on one Map. `docs/retros/` and the issues track what comes next.
 
 ## Play it locally
 

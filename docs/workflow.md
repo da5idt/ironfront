@@ -38,7 +38,7 @@ flowchart TD
 
 ## Steps
 1. **Plan.** The agent sizes the work and grills da5idt with `/grill-me`, `/grill-with-docs` or `/wayfinder`.
-2. **Spec and tickets.** `/to-spec` writes a spec issue. `/to-tickets` splits it into sub-issues that say which tickets block which.
+2. **Spec and tickets.** `/to-spec` writes a spec issue. `/to-tickets` splits it into sub-issues that say which tickets block which. When a spec adds a cost to something that exists (power, a prerequisite), `/to-tickets` checks each "as early as today" or "no weaker" criterion against it with the spec's own numbers, so two tickets never ask for what cannot both hold.
 3. **Approval.** da5idt labels the tickets `ready-for-agent`. Nothing is built before this.
 4. **Build.** `/implement-spec` works the ticket graph: up to 4 tickets in parallel, one spec at a time, 60 minutes per run. Each ticket has its own worker in its own worktree; what every worker is told is in `docs/agents/build-brief.md`.
 5. **Branch review.** `/code-review` checks the branch against `CODING_STANDARDS.md` and the spec, and the agent fixes what it finds.
@@ -72,7 +72,7 @@ No Claude scheduled task runs for this project. There was one, the "Ironfront ni
 | Settings (login, window, door rules, caps) | `.github/aihero.yaml` |
 | House rules and door table | `CLAUDE.md` |
 | Review rules | `CODING_STANDARDS.md` |
-| Issue and label conventions | `docs/agents/` |
+| Issue and label conventions, the brief for ticket workers | `docs/agents/` |
 | Domain terms, decisions | `GLOSSARY.md`, `docs/adr/` (created when first needed) |
 | Door and merge scripts | `tools/door_gate.py`, `tools/auto_merge.py` |
 | Door rule tests | `tests/test_door_gate.py` |

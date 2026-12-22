@@ -1,26 +1,26 @@
-# Build brief: what every ticket worker is told
+# Build brief: for ticket workers, and for the build thread that runs them
 
-`/implement-spec` builds each ticket with its own worker. The build thread points every worker at this file and adds only what is particular to the ticket: its number, its base branch, and what the workers beside it are changing.
+`/implement-spec` builds each ticket with its own worker. The build thread points every worker at this file and adds only what is particular to the ticket: its number, its base branch, and what the workers beside it are changing. Every section but the last is for the worker. The last, "Notes for the build thread", is for the build thread alone: it pushes and opens PRs, a worker never does.
 
 ## Before you start
 
 - Read `CLAUDE.md`, `CODING_STANDARDS.md`, `GLOSSARY.md`, `docs/adr/`, the spec and your ticket (`gh api repos/da5idt/ironfront/issues/<n> --jq .body`). Only `gh api` REST works in cloud sessions; see `docs/agents/issue-tracker.md`.
-- Work only in your own git worktree on your own branch `t<n>-<slug>`, made with `git worktree add -b t<n>-<slug> <path outside the main checkout> <base branch>`, then `npm ci` there. The build thread names the base branch. Do not edit or switch branches in the main checkout.
+- Work only in your own git worktree on your own branch `t<n>-<slug>`, made with `git worktree add -b t<n>-<slug> .claude/worktrees/t<n> <base branch>` (that folder is in `.gitignore`), then `npm ci` there. The build thread names the base branch. Do not edit or switch branches in the main checkout.
 - Never push. Never touch GitHub issues or PRs. The build thread does both.
 
 ## While you build
 
 - Build test-first (`.claude/skills/tdd/SKILL.md`). See each new test fail before the change, and keep a list "test, how it was seen to fail" for your report. Say which tests cannot fail that way and why.
 - Game rules go in `src/sim` behind `src/sim/index.ts`, numbers in `src/sim/tuning.ts`. `python3 tools/check_house_rules.py` must report 0 breaches.
-- Keep to the two-way side of the door table in `CLAUDE.md` unless the build thread says the PR is one-way: no change to `README.md`, package files, `.github/`, `tools/`, `.claude/`, `CLAUDE.md`, `CODING_STANDARDS.md`, `docs/agents/`, `docs/workflow.md` or build config; no image, sound or font file; no file that exists on `main` deleted. Art and sound are generated in code (ADR 0003).
-- The door rules also flag some whole words on any changed line; the list is `one_way_content` in `.github/aihero.yaml`. Read it before you write comments.
-- A ticket that adds a key adds its help line in `src/client/help.ts` and its row in `public/docs/how-to-play.html`. A new source file is placed on the code map in `scripts/architecture-map/build.py`. `python3 -m pytest tests -q` checks both.
+- Keep to the two-way side of the door table in `CLAUDE.md` unless the build thread says the PR is one-way. The paths behind the table are `one_way_paths` in `.github/aihero.yaml`; read both before you start. Art and sound are generated in code (ADR 0003), since an image, sound or font file is one-way.
+- The door rules also flag text on any changed line, comments included: the patterns are `one_way_content` in `.github/aihero.yaml`. Some match a whole word, others match anywhere in a line. Read them before you write comments.
+- A ticket that adds a key adds its help line in `src/client/help.ts` and its row in `public/docs/how-to-play.html`. No test holds a key to its help line or its row, so check both yourself. A new source file is placed on the code map in `scripts/architecture-map/build.py`; `tests/test_docs.py` fails without it.
 - Other workers build beside you. Keep your changes to shared files (tuning, menus, help, glossary, how-to-play) small and local.
 
 ## Before you report
 
 - A ticket that changes `src/client` ends with a run of the built game in headless Chromium (Playwright is installed; `require('playwright')`, `chromium.launch()`) at 1366x657 and 1280x800: press every button and key you touched, no console errors. Screenshots go outside the repo, where the build thread says.
-- Merge your base branch into your branch, then run the whole gate: `npm run typecheck && npm test && npm run build && python3 tools/check_house_rules.py && python3 -m pytest tests -q && npm run docs:generate`. Do not commit generated docs pages.
+- Merge your base branch into your branch, then run the whole gate: `npm run typecheck && npm test && npm run build && python3 tools/check_house_rules.py && python3 -m unittest discover -s tests && npm run docs:generate` (the commands CI runs). Do not commit generated docs pages.
 - A whole-Match test pinned to a Tick or a count may move. Change the pin only when you can say why it moved, and say so in a comment beside it and in your report.
 
 ## Your report
