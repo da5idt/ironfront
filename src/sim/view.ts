@@ -7,7 +7,8 @@ import {
   type Visibility,
   visibilityAt,
 } from "./fog";
-import { cellIndex, type MatchState, type PassengerEvent, type Sale, type UnitState } from "./state";
+import { eventsShownTo } from "./events";
+import { type BlockedPlacement, cellIndex, type MatchState, type PassengerEvent, type Sale, type UnitState } from "./state";
 import { type PowerView, powerView } from "./power";
 import { type LockedView, lockedView } from "./prerequisites";
 import { type TrainingView, trainingView } from "./training";
@@ -134,6 +135,15 @@ export interface PlayerView {
    * when it was sold out of sight); being listed here is what tells the two apart.
    */
   readonly sales: readonly SaleView[];
+  /**
+   * This Player's own placements that were blocked during the last Tick, by a
+   * Command just before it: the view allowed the spot, and a Building this
+   * Player could not see stood on it, so the Building did not appear and its
+   * cost came back. It tells that the try failed and where the Player made
+   * it, and nothing else: the view shows no more of that ground than before.
+   * The other Player's are never listed.
+   */
+  readonly blockedPlacements: readonly BlockedPlacementView[];
   /** What this Player's HQ is building, or null when it is free. */
   readonly production: ProductionView | null;
   /**
@@ -176,6 +186,9 @@ export type PassengerEventView = PassengerEvent;
 
 /** One Building sold, as the Match notes it: nothing in it needs hiding once the sale may be seen. */
 export type SaleView = Sale;
+
+/** One of the Player's own placements that was blocked, as the Match notes it: all of it is what that Player chose. */
+export type BlockedPlacementView = BlockedPlacement;
 
 function buildingView(b: BuildingSighting, remembered: boolean, training: TrainingView | null = null): BuildingView {
   return {
@@ -224,20 +237,6 @@ function visibleTends(m: MatchState, playerId: PlayerId, fog: PlayerFog): TendVi
   return tends;
 }
 
-/** The Units getting in and out a Player may see; the rule is on PlayerView.passengerEvents. */
-function visiblePassengerEvents(m: MatchState, playerId: PlayerId, fog: PlayerFog): PassengerEventView[] {
-  return m.passengerEvents
-    .filter((e) => e.owner === playerId || isVisible(fog, cellIndex(m, Math.floor(e.x), Math.floor(e.y))))
-    .map((e) => ({ ...e }));
-}
-
-/** The sales a Player may see; the rule is on PlayerView.sales. */
-function visibleSales(m: MatchState, playerId: PlayerId, fog: PlayerFog): SaleView[] {
-  return m.sales
-    .filter((s) => s.owner === playerId || isFootprintVisible(m, fog, s))
-    .map((s) => ({ ...s }));
-}
-
 export function buildPlayerView(m: MatchState, playerId: PlayerId): PlayerView {
   const fog = m.fog[playerId];
   const units: UnitView[] = [];
@@ -282,8 +281,10 @@ export function buildPlayerView(m: MatchState, playerId: PlayerId): PlayerView {
     buildings,
     shots: visibleShots(m, fog),
     tends: visibleTends(m, playerId, fog),
-    passengerEvents: visiblePassengerEvents(m, playerId, fog),
-    sales: visibleSales(m, playerId, fog),
+    // Each rule is on its field of PlayerView.
+    passengerEvents: eventsShownTo(m.passengerEvents, playerId, (e) => isVisible(fog, cellIndex(m, Math.floor(e.x), Math.floor(e.y)))),
+    sales: eventsShownTo(m.sales, playerId, (s) => isFootprintVisible(m, fog, s)),
+    blockedPlacements: eventsShownTo(m.blockedPlacements, playerId, () => false),
     production: productionView(m, playerId),
     power: powerView(m, playerId),
     locked: lockedView(m, playerId),

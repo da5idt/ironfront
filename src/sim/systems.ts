@@ -3,8 +3,8 @@ import { fight, removeDead } from "./combat";
 import { updateFog } from "./fog";
 import { harvestOre } from "./harvest";
 import { moveUnits, noteMovesAtTickStart } from "./movement";
-import { boardTroopCarriers, collectPassengers, forgetShownPassengerEvents, getOutUnderFire } from "./passengers";
-import { forgetShownSales } from "./sell";
+import { forgetShownEvents } from "./events";
+import { boardTroopCarriers, collectPassengers, getOutUnderFire } from "./passengers";
 import { tendTargets } from "./tend";
 import { trainUnits } from "./training";
 import type { MatchState } from "./state";
@@ -23,8 +23,7 @@ import { decideVictory } from "./victory";
 export type System = (m: MatchState) => void;
 
 export const SYSTEMS: readonly System[] = [
-  forgetShownPassengerEvents,
-  forgetShownSales,
+  forgetShownEvents,
   noteMovesAtTickStart,
   buildProgress,
   trainUnits,
