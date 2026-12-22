@@ -56,7 +56,7 @@ NODES = [
 
  ("seam", "Simulation seam", "seam", 2, 4, 5, ["sim/index.ts"], "The Simulation's only public door (ADR 0002). Everything outside src/sim imports from here."),
 
- ("match", "Match", "core", 1, 5, 1, ["sim/match.ts", "sim/systems.ts", "sim/handlers.ts"], "A Match in progress: create one, issue a Command, advance a Tick. Holds the order the rules run in and one handler per Command."),
+ ("match", "Match", "core", 1, 5, 1, ["sim/match.ts", "sim/systems.ts", "sim/handlers.ts", "sim/events.ts"], "A Match in progress: create one, issue a Command, advance a Tick. Holds the order the rules run in, one handler per Command, and what happened in a Tick that the views show once."),
  ("commands", "Commands", "core", 2, 5, 1, ["sim/commands.ts"], "Every Command a Player can give, as plain data. The person playing and the Computer Opponent use exactly this set."),
  ("view", "Player view", "core", 3, 5, 1, ["sim/view.ts"], "A Player's view of the Match: everything drawing and the Computer Opponent are allowed to know."),
  ("fog", "Fog of War", "core", 4, 5, 1, ["sim/fog.ts"], "What each Player can see, recomputed every Tick from the sight of its Units and Buildings."),
@@ -70,7 +70,7 @@ NODES = [
  ("passengers", "Passengers", "rules", 5, 6, 1, ["sim/passengers.ts"], "Infantry inside Troop Carriers: Board, Unload, getting out under fire and Collecting."),
  ("tend", "Tend", "rules", 6, 6, 1, ["sim/tend.ts"], "Support Units restoring health: Medics Heal Infantry and Mechanics Repair Vehicles and Buildings."),
  ("victory", "Victory", "rules", 7, 6, 1, ["sim/victory.ts"], "A Player with no Buildings left loses at the end of that Tick."),
- ("placement", "Placement", "rules", 1, 7, 1, ["sim/placement.ts"], "Where a Player may place a Building. One rule shared by the Simulation, the preview and the Computer Opponent."),
+ ("placement", "Placement", "rules", 1, 7, 1, ["sim/placement.ts"], "Where a Player may place a Building, decided from that Player's view. One rule shared by the place Command, the preview and the Computer Opponent."),
  ("power", "Power", "rules", 2, 7, 1, ["sim/power.ts"], "What a Player's Buildings supply and draw, summed from the Buildings standing each time it is asked for."),
  ("movement", "Movement", "rules", 3, 7, 1, ["sim/movement.ts"], "Getting Units from one Cell to another. Harvest, attack and Attack-move reuse it to walk somewhere."),
  ("pathfinding", "Pathfinding", "rules", 4, 7, 1, ["sim/pathfinding.ts"], "Pure grid search: A* for routes and a nearest-Cells search for spreading a group out."),
@@ -89,7 +89,7 @@ GROUPS = [
 ]
 # Plain words for each per-Tick rule in src/sim/systems.ts. A rule with no entry is shown by its function name.
 SYSTEM_LABELS = {
- "forgetShownPassengerEvents": "Forget Passenger events already shown",
+ "forgetShownEvents": "Forget one-Tick events already shown",
  "noteMovesAtTickStart": "Note the moves under way",
  "buildProgress": "Build progress at the HQ",
  "trainUnits": "Train Units",
