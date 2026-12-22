@@ -73,8 +73,8 @@ describe("the sound strip in the layout", () => {
 
 describe("the sound strip on a window too short for all of it", () => {
   it("is only the mute-all button, whole and clickable, with no channel rows", () => {
-    // The short laptop window: too short for the whole strip beside the HQ's menu, tall enough for the button.
-    const strip = computeLayout({ width: 1280, height: 657 }).soundStrip;
+    // The shortest window the game is laid out for: too short for the whole strip under a menu, tall enough for the button.
+    const strip = computeLayout({ width: 1280, height: 600 }).soundStrip;
     expect(soundStripRows(strip)).toEqual([]);
     const all = muteAllButton(strip)!;
     expect(inside(strip, all)).toBe(true);

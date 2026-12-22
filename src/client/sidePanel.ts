@@ -1,11 +1,13 @@
 import type { BuildingKind, BuildingView, EntityId, PlayerView, UnitKind } from "../sim";
-import { buildButtons, buttonAt, buttonState, type PanelAction, panelClick } from "./buildPanel";
+import { buildButtons, buttonAt, buttonState, type PanelAction, panelClick, tabAt } from "./buildPanel";
+import type { BuildTabId } from "./buildTabs";
 import { contains, type Rect } from "./layout";
 import { sellButton, sellTarget } from "./sellPanel";
 import { trainButtonAt, trainButtons, trainButtonState, trainClick, trainerOf } from "./trainPanel";
 
 // The side panel as one set of buttons, whichever menu it shows: the HQ's
-// build buttons, or the selected Barracks' or Vehicle Factory's train buttons.
+// build buttons on the build tab on show, or the selected Barracks' or Vehicle
+// Factory's train buttons.
 // A menu key (keys.ts) and a click both go through sidePanelPress, so a key starts,
 // places and trains exactly as a left-click on its button does. The one
 // difference is on purpose: a key never cancels (cancelling is a right-click).
@@ -42,10 +44,29 @@ function onSellButton(sellable: BuildingView | null, area: Rect, target: ButtonT
   return sellable !== null && "point" in target && contains(sellButton(area, sellable.kind), target.point.x, target.point.y);
 }
 
-/** What pressing a button means; null when there is no such button or it is greyed out. */
+/**
+ * True while the panel shows the HQ's build menu, with its tab row: nothing
+ * selected that has a menu of its own (train buttons, or a lone Sell button).
+ */
+export function showsBuildMenu(view: SidePanelView, selectedBuilding: EntityId | null): boolean {
+  return trainerOf(view.buildings, selectedBuilding) === null && sellableOf(view, selectedBuilding) === null;
+}
+
+/** The build tab under a point of the panel, or null: off the tab row, or the build menu is not the one showing. */
+export function tabPress(
+  view: SidePanelView,
+  selectedBuilding: EntityId | null,
+  area: Rect,
+  point: { readonly x: number; readonly y: number },
+): BuildTabId | null {
+  return showsBuildMenu(view, selectedBuilding) ? tabAt(area, point.x, point.y) : null;
+}
+
+/** What pressing a button means; null when there is no such button or it is greyed out. `tab` is the build tab on show. */
 export function sidePanelPress(
   view: SidePanelView,
   selectedBuilding: EntityId | null,
+  tab: BuildTabId,
   area: Rect,
   target: ButtonTarget,
   button: "left" | "right",
@@ -63,7 +84,7 @@ export function sidePanelPress(
   }
   // Its Sell button is all the panel shows for a Building that trains nothing.
   if (sellable) return null;
-  const kind = targeted(buildButtons(area), target, buttonAt);
+  const kind = targeted(buildButtons(area, tab), target, buttonAt);
   if (!kind) return null;
   // Cancelling stays a mouse action: a second tap of the key that started a Building must not throw it away.
   if ("index" in target && buttonState(view, kind) === "building") return null;
@@ -78,6 +99,7 @@ export function sidePanelPress(
 export function creditsShortPress(
   view: SidePanelView,
   selectedBuilding: EntityId | null,
+  tab: BuildTabId,
   area: Rect,
   target: ButtonTarget,
   button: "left" | "right",
@@ -89,7 +111,7 @@ export function creditsShortPress(
     return kind !== null && trainButtonState(view.credits, trainer.training, kind, view.locked.units).status === "unaffordable";
   }
   if (sellableOf(view, selectedBuilding)) return false;
-  const kind = targeted(buildButtons(area), target, buttonAt);
+  const kind = targeted(buildButtons(area, tab), target, buttonAt);
   return kind !== null && buttonState(view, kind) === "unaffordable";
 }
 
@@ -108,6 +130,7 @@ export interface LockedPress {
 export function lockedPress(
   view: SidePanelView,
   selectedBuilding: EntityId | null,
+  tab: BuildTabId,
   area: Rect,
   target: ButtonTarget,
   button: "left" | "right",
@@ -120,7 +143,7 @@ export function lockedPress(
     return kind && needs ? { kind, needs } : null;
   }
   if (sellableOf(view, selectedBuilding)) return null;
-  const kind = targeted(buildButtons(area), target, buttonAt);
+  const kind = targeted(buildButtons(area, tab), target, buttonAt);
   // Not the one under way: its button shows progress or waits to be placed, whatever has been lost since.
   return kind !== null && buttonState(view, kind) === "locked" ? { kind, needs: view.locked.buildings[kind]! } : null;
 }

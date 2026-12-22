@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HQ_BUILDS } from "../sim";
+import { LONGEST_TAB } from "./buildTabs";
 import {
   ALL_KEY_CODES,
   backAction,
@@ -8,6 +8,7 @@ import {
   keyAction,
   type KeyPress,
   menuKeyLabel,
+  TAB_KEY_LABEL,
   worksUnderHelp,
   worksUnderScreen,
 } from "./keys";
@@ -29,25 +30,24 @@ describe("menu keys", () => {
   });
 
   it("are shown as their letters on the buttons a key reaches, and on no button past them", () => {
-    expect([0, 1, 2, 3, 4, 5, 6].map(menuKeyLabel)).toEqual(["Z", "X", "C", "V", "B", "N", ","]);
+    expect([0, 1, 2, 3, 4, 5].map(menuKeyLabel)).toEqual(["Z", "X", "C", "V", "B", "N"]);
+    expect(menuKeyLabel(6)).toBeNull();
     expect(menuKeyLabel(ALL_KEY_CODES.filter((code) => keyAction(press(code))?.type === "menuButton").length)).toBeNull();
   });
 
-  it("N presses the sixth button, the Power Plant's in the HQ's menu", () => {
+  it("N presses the sixth button", () => {
     expect(keyAction(press("KeyN"))).toEqual({ type: "menuButton", index: 5 });
-    expect(HQ_BUILDS[5]).toBe("powerPlant");
   });
 
-  it("the comma key presses the seventh button, the Wall's in the HQ's menu", () => {
-    expect(keyAction(press("Comma"))).toEqual({ type: "menuButton", index: 6 });
-    expect(HQ_BUILDS[6]).toBe("wall");
+  it("the comma key is no longer a menu key, nor any key at all", () => {
+    expect(keyAction(press("Comma"))).toBeNull();
+    expect(ALL_KEY_CODES).not.toContain("Comma");
     // M, the key before it on the row, is mute and stays so.
     expect(keyAction(press("KeyM"))).toEqual({ type: "muteAll" });
   });
 
-  it("reach every button of the longest menu, the HQ's", () => {
-    expect(HQ_BUILDS.map((_, index) => menuKeyLabel(index))).not.toContain(null);
-    expect(keyAction(press("KeyB"))).toEqual({ type: "menuButton", index: HQ_BUILDS.indexOf("hospital") });
+  it("reach every button of the longest build tab", () => {
+    expect(Array.from({ length: LONGEST_TAB }, (_, index) => menuKeyLabel(index))).not.toContain(null);
   });
 
   it("number keys 1 to 4 no longer press buttons", () => {
@@ -170,11 +170,35 @@ describe("the help key", () => {
     expect(worksUnderScreen(actionOf("KeyH"))).toBe(true);
   });
 
-  it("with the help screen open, only closing it and mute work", () => {
-    for (const code of ["KeyH", "Escape", "KeyM"]) expect(worksUnderHelp(actionOf(code))).toBe(true);
-    const others = ALL_KEY_CODES.filter((code) => !["KeyH", "Escape", "KeyM"].includes(code));
+  it("with the help screen open, only closing it, mute and the arrow keys that scroll it work", () => {
+    const working = ["KeyH", "Escape", "KeyM", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
+    for (const code of working) expect(worksUnderHelp(actionOf(code)), code).toBe(true);
+    const others = ALL_KEY_CODES.filter((code) => !working.includes(code));
     expect(others.length).toBeGreaterThan(0);
-    for (const code of others) expect(worksUnderHelp(actionOf(code))).toBe(false);
+    for (const code of others) expect(worksUnderHelp(actionOf(code)), code).toBe(false);
+  });
+});
+
+describe("the Tab key", () => {
+  it("shows the next build tab", () => {
+    expect(keyAction(press("Tab"))).toEqual({ type: "switchTab" });
+    // Shift with it steps the other way in a browser; with two tabs that is the same tab.
+    expect(keyAction(press("Tab", { shiftKey: true }))).toEqual({ type: "switchTab" });
+  });
+
+  it("is named on the tab row as it is on the keyboard", () => {
+    expect(TAB_KEY_LABEL).toBe("Tab");
+  });
+
+  it("is left to the browser with Ctrl, Cmd or Alt, where it changes the browser's own tab or window", () => {
+    for (const held of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      expect(keyAction(press("Tab", held))).toBeNull();
+    }
+  });
+
+  it("does nothing under a Victory, defeat or Paused screen, nor with the help screen open", () => {
+    expect(worksUnderScreen({ type: "switchTab" })).toBe(false);
+    expect(worksUnderHelp({ type: "switchTab" })).toBe(false);
   });
 });
 
@@ -204,7 +228,7 @@ describe("under a Victory, defeat or Paused screen", () => {
 
 describe("keys with no job", () => {
   it("W, D and unknown keys do nothing", () => {
-    for (const code of ["KeyW", "KeyD", "KeyQ", "Digit0", "Tab"]) {
+    for (const code of ["KeyW", "KeyD", "KeyQ", "Digit0", "Comma"]) {
       expect(keyAction(press(code))).toBeNull();
     }
   });

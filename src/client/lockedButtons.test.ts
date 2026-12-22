@@ -15,6 +15,7 @@ import {
 import { openMap } from "../sim/testing/maps";
 import { addTestBuilding, setTestCredits } from "../sim/testing/setup";
 import { BUILD_BUTTON_HEIGHT, buildButtons, buttonLook, buttonState, panelClick, type PanelView } from "./buildPanel";
+import { tabKinds } from "./buildTabs";
 import { reasonPlace } from "./buttonPainter";
 import { computeLayout, LEAST_BUTTON_HEIGHT } from "./layout";
 import { needsLines } from "./lockedLabel";
@@ -62,7 +63,7 @@ describe("where a locked button shows its reason", () => {
 
   it("is shown on the build menu's buttons at the two window sizes the game is reviewed at", () => {
     for (const screen of [{ width: 1366, height: 657 }, { width: 1280, height: 800 }]) {
-      const height = buildButtons(computeLayout(screen).buttons)[0]!.rect.height;
+      const height = buildButtons(computeLayout(screen).buttons, "base")[0]!.rect.height;
       expect(reasonPlace(height), `${screen.width}x${screen.height}`).not.toBe("none");
     }
   });
@@ -136,37 +137,39 @@ describe("pressing a locked side panel button", () => {
   function panel(locked: LockedView, credits = PLENTY): SidePanelView {
     return { playerId: 0, credits, production: null, buildings: BUILDINGS, locked };
   }
-  const TURRET = HQ_BUILDS.indexOf("turret");
+  /** The Turret's tab and its place there; the tab every press in this block is made on. */
+  const TAB = "defence";
+  const TURRET = tabKinds(TAB).indexOf("turret");
 
   it("by its key gives no Command and names the button and what it needs", () => {
-    expect(sidePanelPress(panel(OPENING), null, AREA, { index: TURRET }, "left")).toBeNull();
-    expect(lockedPress(panel(OPENING), null, AREA, { index: TURRET }, "left")).toEqual({ kind: "turret", needs: ["barracks"] });
+    expect(sidePanelPress(panel(OPENING), null, TAB, AREA, { index: TURRET }, "left")).toBeNull();
+    expect(lockedPress(panel(OPENING), null, TAB, AREA, { index: TURRET }, "left")).toEqual({ kind: "turret", needs: ["barracks"] });
   });
 
   it("by a click does the same", () => {
-    const rect = buildButtons(AREA)[TURRET]!.rect;
+    const rect = buildButtons(AREA, TAB)[TURRET]!.rect;
     const point = { point: { x: rect.x + 3, y: rect.y + 3 } };
-    expect(sidePanelPress(panel(OPENING), null, AREA, point, "left")).toBeNull();
-    expect(lockedPress(panel(OPENING), null, AREA, point, "left")).toEqual({ kind: "turret", needs: ["barracks"] });
+    expect(sidePanelPress(panel(OPENING), null, TAB, AREA, point, "left")).toBeNull();
+    expect(lockedPress(panel(OPENING), null, TAB, AREA, point, "left")).toEqual({ kind: "turret", needs: ["barracks"] });
   });
 
   it("is no 'not enough Credits' moment, even with no Credits: Credits are not what is missing", () => {
-    expect(creditsShortPress(panel(OPENING, 0), null, AREA, { index: TURRET }, "left")).toBe(false);
+    expect(creditsShortPress(panel(OPENING, 0), null, TAB, AREA, { index: TURRET }, "left")).toBe(false);
   });
 
   it("names nothing for a button that is not locked, for no button, or for a right-click", () => {
-    expect(lockedPress(panel(OPENING), null, AREA, { index: HQ_BUILDS.indexOf("barracks") }, "left")).toBeNull();
-    expect(lockedPress(panel(NOTHING), null, AREA, { index: TURRET }, "left")).toBeNull();
-    expect(lockedPress(panel(OPENING), null, AREA, { index: 20 }, "left")).toBeNull();
-    expect(lockedPress(panel(OPENING), null, AREA, { index: TURRET }, "right")).toBeNull();
+    expect(lockedPress(panel(OPENING), null, TAB, AREA, { index: tabKinds(TAB).indexOf("wall") }, "left")).toBeNull();
+    expect(lockedPress(panel(NOTHING), null, TAB, AREA, { index: TURRET }, "left")).toBeNull();
+    expect(lockedPress(panel(OPENING), null, TAB, AREA, { index: 20 }, "left")).toBeNull();
+    expect(lockedPress(panel(OPENING), null, TAB, AREA, { index: TURRET }, "right")).toBeNull();
   });
 
   it("works the same on a train menu: the Rocket Gunner's key at a Barracks trains nothing and names the Vehicle Factory", () => {
     const gunner = trainButtons(AREA, "barracks").findIndex((b) => b.kind === "rocketGunner");
-    expect(sidePanelPress(panel(OPENING), 2, AREA, { index: gunner }, "left")).toBeNull();
-    expect(lockedPress(panel(OPENING), 2, AREA, { index: gunner }, "left")).toEqual({ kind: "rocketGunner", needs: ["vehicleFactory"] });
-    expect(creditsShortPress(panel(OPENING, 0), 2, AREA, { index: gunner }, "left")).toBe(false);
-    expect(sidePanelPress(panel(NOTHING), 2, AREA, { index: gunner }, "left")).toEqual({
+    expect(sidePanelPress(panel(OPENING), 2, TAB, AREA, { index: gunner }, "left")).toBeNull();
+    expect(lockedPress(panel(OPENING), 2, TAB, AREA, { index: gunner }, "left")).toEqual({ kind: "rocketGunner", needs: ["vehicleFactory"] });
+    expect(creditsShortPress(panel(OPENING, 0), 2, TAB, AREA, { index: gunner }, "left")).toBe(false);
+    expect(sidePanelPress(panel(NOTHING), 2, TAB, AREA, { index: gunner }, "left")).toEqual({
       type: "command",
       command: { type: "train", buildingId: 2, kind: "rocketGunner" },
     });
@@ -181,11 +184,11 @@ describe("locked buttons against a real Match", () => {
     const barracks = () => getPlayerView(match, 0).buildings.find((b) => b.owner === 0 && b.kind === "barracks")!;
     /** Presses a button as main.ts does: the Command the panel gives, if any, goes to the Match. */
     const press = (selected: number | null, index: number) => {
-      const action = sidePanelPress(getPlayerView(match, 0), selected, AREA, { index }, "left");
+      const action = sidePanelPress(getPlayerView(match, 0), selected, "base", AREA, { index }, "left");
       if (action?.type === "command") expect(issueCommand(match, 0, action.command)).toEqual({ ok: true });
       return action;
     };
-    const factory = HQ_BUILDS.indexOf("vehicleFactory");
+    const factory = tabKinds("base").indexOf("vehicleFactory");
     expect(press(null, factory)).toBeNull();
     expect(press(barracks().id, 1)).toBeNull();
     expect(getPlayerView(match, 0).credits).toBe(PLENTY);

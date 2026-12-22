@@ -8,8 +8,10 @@ import { FIRST_GROUP, LAST_GROUP } from "./controlGroups";
 export type KeyAction =
   /** Held, not pressed: scrolls the Map for as long as the key is down. */
   | { readonly type: "scroll"; readonly dx: number; readonly dy: number }
-  /** Presses the side panel's button at this place from the top (0 is the top one). */
+  /** Presses the side panel's button at this place from the top (0 is the top one), in the menu or build tab on show. */
   | { readonly type: "menuButton"; readonly index: number }
+  /** Shows the next build tab; see buildTabs.ts. */
+  | { readonly type: "switchTab" }
   /** A Control Group's key: with Shift it saves the selection as the group, without it selects the group. */
   | { readonly type: "controlGroup"; readonly group: number; readonly save: boolean }
   /** Arms an Attack-move: the next left-click on the Map or minimap says where. */
@@ -54,8 +56,7 @@ const KEYS: Readonly<Record<string, KeyAction>> = {
   KeyV: { type: "menuButton", index: 3 },
   KeyB: { type: "menuButton", index: 4 },
   KeyN: { type: "menuButton", index: 5 },
-  // The next key along the row after N is M, which mutes, so the seventh button has the one after that.
-  Comma: { type: "menuButton", index: 6 },
+  Tab: { type: "switchTab" },
   // "+" is Shift with this key on most layouts; the plain key zooms as well, so no Shift is needed.
   Equal: { type: "zoom", steps: 1 },
   NumpadAdd: { type: "zoom", steps: 1 },
@@ -97,16 +98,13 @@ export function keyAction(press: KeyPress): KeyAction | null {
   return action?.type === "controlGroup" ? { ...action, save: press.shiftKey } : action;
 }
 
-/** What a key's badge shows for the keys that are not letters; a letter key shows its letter. */
-const KEY_MARKS: Readonly<Record<string, string>> = { Comma: "," };
-
-/** Each menu button's letter or mark by its place from the top, read off the table once. */
+/** Each menu button's letter by its place from the top, read off the table once. */
 const MENU_KEY_LABELS: readonly string[] = Object.entries(KEYS).reduce<string[]>((labels, [code, action]) => {
-  if (action.type === "menuButton") labels[action.index] = KEY_MARKS[code] ?? code.replace(/^Key/, "");
+  if (action.type === "menuButton") labels[action.index] = code.replace(/^Key/, "");
   return labels;
 }, []);
 
-/** The letter or mark a side panel button shows for its key, or null for a button no key reaches. */
+/** The letter a side panel button shows for its key, or null for a button no key reaches. */
 export function menuKeyLabel(index: number): string | null {
   return MENU_KEY_LABELS[index] ?? null;
 }
@@ -115,6 +113,9 @@ export function menuKeyLabel(index: number): string | null {
 export const HELP_KEY_LABEL: string = (
   Object.keys(KEYS).find((code) => KEYS[code]?.type === "toggleHelp") ?? ""
 ).replace(/^Key/, "");
+
+/** The name of the key that shows the next build tab, as the tab row writes it: its code is its name on the keyboard. */
+export const TAB_KEY_LABEL: string = Object.keys(KEYS).find((code) => KEYS[code]?.type === "switchTab") ?? "";
 
 /**
  * True for the keys that still work under a Victory, defeat or Paused screen:
@@ -133,12 +134,13 @@ export function worksUnderScreen(action: KeyAction): boolean {
 
 /**
  * True for the keys that still work with the help screen open: the two that
- * close it, and sound. The rest wait until it is closed, so nothing happens
- * behind a screen that hides the Map; that goes for pause too, as the Match
- * already stands still there.
+ * close it, sound, and the arrow keys, which scroll the help there and not
+ * the Map. The rest wait until it is closed, so nothing happens behind a
+ * screen that hides the Map; that goes for pause too, as the Match already
+ * stands still there.
  */
 export function worksUnderHelp(action: KeyAction): boolean {
-  return action.type === "toggleHelp" || action.type === "back" || action.type === "muteAll";
+  return action.type === "toggleHelp" || action.type === "back" || action.type === "muteAll" || action.type === "scroll";
 }
 
 /** Which way the held keys scroll the Map, each axis -1, 0 or 1. */

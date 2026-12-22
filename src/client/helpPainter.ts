@@ -1,11 +1,21 @@
 import type { Size } from "./camera";
 import type { HelpScreen } from "./help";
-import { HELP_DOES, HELP_HEADING, HELP_ROW_TINT, HUD_TEXT, PANEL_BG, PANEL_EDGE, SCREEN_DIM } from "./palette";
+import {
+  HELP_DOES,
+  HELP_HEADING,
+  HELP_ROW_TINT,
+  HELP_SCROLL_BAR,
+  HELP_SCROLL_GROOVE,
+  HUD_TEXT,
+  PANEL_BG,
+  PANEL_EDGE,
+  SCREEN_DIM,
+} from "./palette";
 
 /** Room kept clear at each end of a line and between its two columns. */
 const INSET = 8;
 
-/** Dims everything and draws the help panel: the title row, then each list's heading and lines. */
+/** Dims everything and draws the help panel: the title row, then each list's heading and lines as far as they are scrolled, cut off at the body's edges. */
 export function drawHelpScreen(ctx: CanvasRenderingContext2D, help: HelpScreen, screen: Size): void {
   ctx.fillStyle = SCREEN_DIM;
   ctx.fillRect(0, 0, screen.width, screen.height);
@@ -27,8 +37,21 @@ export function drawHelpScreen(ctx: CanvasRenderingContext2D, help: HelpScreen, 
   ctx.fillStyle = HELP_DOES;
   ctx.font = "13px system-ui, sans-serif";
   // Squeezed rather than run under the title in a narrow window.
-  ctx.fillText(help.closeHint, titleRow.x + titleRow.width, titleY, Math.max(0, titleRow.width - titleWidth - INSET * 2));
+  const hint = help.scrollHint ? `${help.scrollHint} ${help.closeHint}` : help.closeHint;
+  ctx.fillText(hint, titleRow.x + titleRow.width, titleY, Math.max(0, titleRow.width - titleWidth - INSET * 2));
 
+  const { body, scrollBar } = help;
+  if (scrollBar) {
+    ctx.fillStyle = HELP_SCROLL_GROOVE;
+    ctx.fillRect(scrollBar.x, body.y, scrollBar.width, body.height);
+    ctx.fillStyle = HELP_SCROLL_BAR;
+    ctx.fillRect(scrollBar.x, scrollBar.y, scrollBar.width, scrollBar.height);
+  }
+  ctx.save();
+  // A line scrolled part of the way out is cut at the body's edge, so nothing runs under the title or off the panel.
+  ctx.beginPath();
+  ctx.rect(body.x, body.y, body.width, body.height);
+  ctx.clip();
   ctx.textAlign = "left";
   for (const section of help.sections) {
     const h = section.heading;
@@ -59,6 +82,7 @@ export function drawHelpScreen(ctx: CanvasRenderingContext2D, help: HelpScreen, 
     // Squeezed to the panel's width rather than run off it in a narrow window.
     ctx.fillText(note.text, note.rect.x + INSET, note.rect.y + note.rect.height / 2, Math.max(0, note.rect.width - INSET * 2));
   }
+  ctx.restore();
   ctx.textAlign = "start";
   ctx.textBaseline = "alphabetic";
 }
