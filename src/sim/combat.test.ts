@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   advanceTick,
+  BUILDING_STATS,
   createMatch,
   getPlayerView,
   issueCommand,
   type Match,
   TICKS_PER_SECOND,
   UNIT_STATS,
+  type UnitKind,
   type UnitView,
 } from "./index";
 import { openMap, testMap } from "./testing/maps";
@@ -393,5 +395,42 @@ describe("idle Units and enemy Buildings", () => {
     run(match, 1);
     expect(find(match, enemy)!.hp).toBe(UNIT_STATS.harvester.maxHp - UNIT_STATS.rifleman.damage);
     expect(refineryHp(match)).toBe(900);
+  });
+});
+
+describe("sight and range, over every armed kind in the tuning file", () => {
+  // A Unit fires at a Building only once its Player sees it, and one that is in range and does not see it walks
+  // on. Units stop on Cell centres, so a kind that could stand on one in range of a footprint and see none of
+  // its Cells would stand there with its attack for good and never fire.
+  // The two measures are the Simulation's own: range to the nearest point of the footprint (`aimPoint` in
+  // combat.ts), sight to a Cell's centre (`reveal` in fog.ts).
+  const sizes = [...new Set(Object.values(BUILDING_STATS).map((b) => `${b.width}x${b.height}`))].map((size) => {
+    const [width, height] = size.split("x").map(Number);
+    return { width: width!, height: height! };
+  });
+  const armed = (Object.keys(UNIT_STATS) as UnitKind[]).filter((kind) => UNIT_STATS[kind].range > 0);
+
+  it.each(armed)("a %s standing on a Cell's centre in range of a footprint sees one of its Cells", (kind) => {
+    const { range, sight } = UNIT_STATS[kind];
+    const reach = Math.ceil(range) + 1;
+    for (const { width, height } of sizes) {
+      for (let cy = -reach; cy < height + reach; cy++) {
+        for (let cx = -reach; cx < width + reach; cx++) {
+          const onFootprint = cx >= 0 && cx < width && cy >= 0 && cy < height;
+          const at = { x: cx + 0.5, y: cy + 0.5 };
+          const nearest = { x: Math.min(Math.max(at.x, 0), width), y: Math.min(Math.max(at.y, 0), height) };
+          if (onFootprint || Math.hypot(nearest.x - at.x, nearest.y - at.y) > range) continue;
+          let seen = false;
+          for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) seen ||= Math.hypot(x + 0.5 - at.x, y + 0.5 - at.y) <= sight;
+          }
+          expect(seen, `${kind} at Cell (${cx}, ${cy}) by a ${width}x${height} footprint`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("covers the Tank and the Rocket Gunner, whose sight is nearest their range", () => {
+    expect(armed).toEqual(expect.arrayContaining(["tank", "rocketGunner"]));
   });
 });

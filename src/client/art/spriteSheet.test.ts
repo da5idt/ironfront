@@ -130,7 +130,7 @@ describe("Building sprites", () => {
 });
 
 describe("the Power Plant's sprite", () => {
-  it("shows the charge it makes: a bright arc in the generator's own colour, on no other Building", () => {
+  it("shows the charge it makes: a bright arc in the Power Plant's own colour, on no other Building", () => {
     expect([ART.player[0].light, ART.player[1].light, ART.glass.light, ART.weldSpark]).not.toContain(ART.charge.arc);
     for (const owner of PLAYER_IDS) {
       for (const frame of buildingSprite("powerPlant", owner).frames) {

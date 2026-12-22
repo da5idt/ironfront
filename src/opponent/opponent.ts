@@ -46,7 +46,7 @@ type Role = "home" | "wave" | "defend" | "scout";
 
 interface UnitNotes {
   role: Role;
-  /** The last attack target given, so an order is not re-issued every think. */
+  /** The last attack target given, so the same Command is not given again every think. */
   target: EntityId | null;
   lastX: number;
   lastY: number;
@@ -117,7 +117,7 @@ type Wave = BoardingWave | WaveOut;
 export function createOpponent(playerId: PlayerId, seed: number, arsenal: ArsenalShares = TUNED_ARSENAL): Opponent {
   const notes = new Map<EntityId, UnitNotes>();
   const buildingHp = new Map<EntityId, number>();
-  const placeFailures = createPlacementMemory();
+  const placementMemory = createPlacementMemory();
   // Its own generator, apart from the Match's, so its choices never disturb the
   // Simulation's and a Match with an Opponent replays exactly from the two seeds.
   const rng: Rng = createRng(seed);
@@ -185,7 +185,7 @@ export function createOpponent(playerId: PlayerId, seed: number, arsenal: Arsena
     // Worked out before a wave is launched in this think, so the wave that leaves now is not yet counted as sent.
     const needs = waveNeeds(army);
 
-    const building = buildCommands(view, placeFailures, needs);
+    const building = buildCommands(view, placementMemory, needs);
     const hqSpends = building.reduce((sum, c) => sum + (c.type === "startBuilding" ? BUILDING_STATS[c.kind].cost : 0), 0);
 
     return [
@@ -228,8 +228,8 @@ export function createOpponent(playerId: PlayerId, seed: number, arsenal: Arsena
   }
 
   /**
-   * Gives each Unit an attack order on its target, grouping Units with the same
-   * target into one Command. An order already given is repeated only when the
+   * Has each Unit attack its target, grouping Units with the same target into
+   * one Command. A Command already given is repeated only when the
    * Unit seems stuck short of its target.
    */
   function attackOrders(

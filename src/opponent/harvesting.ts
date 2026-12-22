@@ -41,20 +41,14 @@ export function rememberDanger(memory: DangerMemory, view: PlayerView): void {
   }
 }
 
-/**
- * How much ground round a last sighting must be Visible for the fighter to count as fallen, in Cells each way:
- * as far as the fastest Unit gets between two thinks, so wherever it could have got to is in sight. Wider, and a
- * scout shot beside a lone Rifleman, who sees five Cells, would not count.
- */
-export const GONE_RADIUS = 2;
-
-/** Whether every Cell within GONE_RADIUS of the place is on the Map and Visible now. */
+/** Whether every Cell within `OPPONENT.goneRadius` of the place is on the Map and Visible now. */
 function groundIsVisible(view: PlayerView, at: { readonly x: number; readonly y: number }): boolean {
   const { width, height, visibility } = view.map;
   const cx = Math.floor(at.x);
   const cy = Math.floor(at.y);
-  for (let y = cy - GONE_RADIUS; y <= cy + GONE_RADIUS; y++) {
-    for (let x = cx - GONE_RADIUS; x <= cx + GONE_RADIUS; x++) {
+  const radius = OPPONENT.goneRadius;
+  for (let y = cy - radius; y <= cy + radius; y++) {
+    for (let x = cx - radius; x <= cx + radius; x++) {
       if (x < 0 || y < 0 || x >= width || y >= height) continue;
       if (visibility[cellIndexIn(view.map, x, y)] !== "visible") return false;
     }

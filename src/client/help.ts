@@ -231,10 +231,17 @@ export function helpScreen(screen: Size, scroll: number): HelpScreen {
   };
 }
 
+/**
+ * A wheel event's `deltaMode` when it counts in lines and in pages: the browser's `WheelEvent.DOM_DELTA_LINE` and
+ * `DOM_DELTA_PAGE`, written out because this module is kept free of the DOM. Any other mode counts in pixels.
+ */
+const WHEEL_IN_LINES = 1;
+const WHEEL_IN_PAGES = 2;
+
 /** Where the scroll is after the mouse wheel turned: `deltaY` and `deltaMode` as the browser's wheel event gives them (pixels, lines or pages). */
 export function helpWheelScroll(screen: Size, scroll: number, deltaY: number, deltaMode: number): number {
   const help = helpScreen(screen, scroll);
-  const unit = deltaMode === 1 ? help.rowHeight : deltaMode === 2 ? help.body.height : 1;
+  const unit = deltaMode === WHEEL_IN_LINES ? help.rowHeight : deltaMode === WHEEL_IN_PAGES ? help.body.height : 1;
   return helpScreen(screen, help.scroll + deltaY * unit).scroll;
 }
 

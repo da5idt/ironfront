@@ -1,6 +1,6 @@
 import type { MatchStatus, PlayerId } from "../../sim";
 
-// Which alerts get said, and when: the words for each event, a cooldown per
+// Which alerts get said, and when: the words for each event, a quiet time per
 // alert so none nags, and a queue so one never talks over another and the
 // urgent ones are not kept waiting. Pure, with
 // the time passed in, so all of it is unit tested; alerts.ts does the saying.
@@ -29,7 +29,7 @@ const ALERT_WORDS: Record<AlertKind, string> = {
   buildingsUnderAttack: "Your buildings are taking fire",
   unitFallen: "A unit has fallen",
   buildingLost: "A building was destroyed",
-  powerShort: "Power is running short",
+  powerShort: "You are short of power",
   victory: "Victory",
   defeat: "Defeat",
 };
@@ -51,7 +51,7 @@ export function matchEndAlert(before: MatchStatus, after: MatchStatus, me: Playe
  * double report or a hammered button. Victory and defeat end the Match, so
  * they have none.
  */
-export const ALERT_COOLDOWN_S: Record<AlertKind, number> = {
+export const ALERT_QUIET_S: Record<AlertKind, number> = {
   buildingReady: 2,
   unitTrained: 3,
   creditsShort: 5,
@@ -95,7 +95,7 @@ const isStale = (a: Waiting, now: number): boolean => !keeps(a.kind) && now - a.
 export interface AlertQueue {
   /** Raised and not yet said, oldest first; never two of a kind, so it cannot outgrow the list of kinds. */
   readonly waiting: readonly Waiting[];
-  /** When each alert was last handed out to be said, for its cooldown. One dropped unsaid leaves no mark here. */
+  /** When each alert was last handed out to be said, for its quiet time. One dropped unsaid leaves no mark here. */
   readonly lastSaid: Readonly<Partial<Record<AlertKind, number>>>;
   /** True once Victory or defeat was raised: the Match is over, and nothing more is taken until a fresh queue. */
   readonly matchOver: boolean;
@@ -106,7 +106,7 @@ export const EMPTY_ALERTS: AlertQueue = { waiting: [], lastSaid: {}, matchOver: 
 
 /**
  * Notes an event at `now` (seconds on any clock that only runs forward). It
- * is ignored while the same alert is inside its cooldown or already waiting,
+ * is ignored while the same alert is inside its quiet time or already waiting,
  * and once the Match is over: the last Building's fall is reported in the
  * very Tick of the defeat it causes, and would otherwise be said after it.
  */
@@ -117,7 +117,7 @@ export function raiseAlert(queue: AlertQueue, event: AlertEvent, now: number): A
   // The Match is over: whatever was waiting to be said about it no longer matters.
   if (endsMatch(kind)) return { ...queue, waiting: [raised], matchOver: true };
   const last = queue.lastSaid[kind];
-  if (last !== undefined && now - last < ALERT_COOLDOWN_S[kind]) return queue;
+  if (last !== undefined && now - last < ALERT_QUIET_S[kind]) return queue;
   // Stale ones go first, or one waiting too long to be said would also keep its fresh successor out.
   const waiting = queue.waiting.filter((a) => !isStale(a, now));
   return { ...queue, waiting: waiting.some((a) => a.kind === kind) ? waiting : [...waiting, raised] };
@@ -126,7 +126,7 @@ export function raiseAlert(queue: AlertQueue, event: AlertEvent, now: number): A
 /**
  * The next alert to say, for a speaker that has just fallen silent; null when
  * there is none. Victory or defeat first, then the battle alerts, then the
- * rest, oldest first within each. Taking an alert starts its cooldown.
+ * rest, oldest first within each. Taking an alert starts its quiet time.
  */
 export function takeAlert(queue: AlertQueue, now: number): { readonly queue: AlertQueue; readonly alert: AlertKind | null } {
   const fresh = queue.waiting.filter((a) => !isStale(a, now));

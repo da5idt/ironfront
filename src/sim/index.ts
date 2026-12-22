@@ -25,7 +25,7 @@ export { createRng, nextFloat, nextInt } from "./rng";
 export type { Rng } from "./rng";
 export { powerSupply, powerDraw, laidInLines } from "./tuning";
 export type { PowerView } from "./power";
-export { PREREQUISITES } from "./prerequisites";
+export { PREREQUISITES, needsParts } from "./prerequisites";
 export type { LockedView } from "./prerequisites";
 export { TRAINS } from "./training";
 export type { TrainingView } from "./training";

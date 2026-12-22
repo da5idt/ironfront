@@ -34,8 +34,8 @@ const TURRET_ROCK: readonly CellPos[] = [
 //   #.FFF..
 //   #....#.
 //   ######.
-const FACTORY: CellPos = { x: 20, y: 15 };
-const FACTORY_ROCK: readonly CellPos[] = [
+const VEHICLE_FACTORY: CellPos = { x: 20, y: 15 };
+const VEHICLE_FACTORY_ROCK: readonly CellPos[] = [
   ...[13, 14, 15, 16, 17, 18, 19].map((y) => ({ x: 18, y })),
   ...[19, 20, 21, 22, 23].flatMap((x) => [
     { x, y: 13 },
@@ -85,17 +85,17 @@ describe("a Tend on a target whose nearest side is cut off", () => {
 
 describe("a Tend on a 3 by 3 Building that can be reached only from its far side", () => {
   it("walks round to the far side when told to", () => {
-    const { match, building: factory } = stage(FACTORY_ROCK, "vehicleFactory", FACTORY);
+    const { match, building: vehicleFactory } = stage(VEHICLE_FACTORY_ROCK, "vehicleFactory", VEHICLE_FACTORY);
     const mechanic = addTestUnit(match, 0, "mechanic", { x: 14, y: 16 });
-    expect(issueCommand(match, 0, { type: "tend", unitIds: [mechanic], targetId: factory })).toEqual({ ok: true });
-    runUntil(match, () => buildingHp(match, factory) > 50);
+    expect(issueCommand(match, 0, { type: "tend", unitIds: [mechanic], targetId: vehicleFactory })).toEqual({ ok: true });
+    runUntil(match, () => buildingHp(match, vehicleFactory) > 50);
     expect(Math.floor(unit(match, mechanic).x)).toBe(23);
   });
 
   it("walks round to the far side by itself", () => {
-    const { match, building: factory } = stage(FACTORY_ROCK, "vehicleFactory", FACTORY);
+    const { match, building: vehicleFactory } = stage(VEHICLE_FACTORY_ROCK, "vehicleFactory", VEHICLE_FACTORY);
     const mechanic = addTestUnit(match, 0, "mechanic", { x: 17, y: 16 });
-    runUntil(match, () => buildingHp(match, factory) > 50);
+    runUntil(match, () => buildingHp(match, vehicleFactory) > 50);
     expect(Math.floor(unit(match, mechanic).x)).toBe(23);
   });
 });

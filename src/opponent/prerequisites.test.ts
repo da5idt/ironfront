@@ -1,20 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { RIVERFORD } from "../game/maps/riverford";
 import {
-  advanceTick,
   type BuildingKind,
-  createMatch,
   getMatchStatus,
   getPlayerView,
-  issueCommand,
   OPPONENT,
   PREREQUISITES,
-  TICKS_PER_SECOND,
 } from "../sim";
 import { removeTestBuilding, setTestCredits } from "../sim/testing/setup";
 import { BUILD_ORDER } from "./economy";
-import { createOpponent, THINK_EVERY_TICKS } from "./opponent";
-import { base as stagedBase, play, PLENTY, SECONDS } from "./testing/stage";
+import { createOpponent } from "./opponent";
+import { base as stagedBase, MINUTES, play, playOpponents, PLENTY, riverfordAgainstPassive, SECONDS } from "./testing/stage";
 
 // The Opponent following the prerequisites: its build order read against the
 // table, staged bases through its own seam (its Player view in, Commands out),
@@ -86,26 +81,18 @@ describe("Computer Opponent with a base that has lost Buildings", () => {
 });
 
 describe("Computer Opponent following the prerequisites over a whole Match on Riverford", () => {
-  const MINUTES = 60 * TICKS_PER_SECOND;
-
   it("has no Command rejected, and starts its Barracks, its Refinery and its first wave when it did before", () => {
-    const match = createMatch(RIVERFORD, 7);
-    const opponent = createOpponent(1, 7);
+    const { match, opponents } = riverfordAgainstPassive();
     const rejected: string[] = [];
     const firstStart = new Map<BuildingKind, number>();
     let firstWave: number | null = null;
-    for (let t = 0; t < 20 * MINUTES && getMatchStatus(match).state === "running"; t++) {
-      if (t % THINK_EVERY_TICKS === 0) {
-        const view = getPlayerView(match, 1);
-        for (const command of opponent.think(view)) {
-          const result = issueCommand(match, 1, command);
-          if (!result.ok) rejected.push(`${view.tick} ${JSON.stringify(command)}: ${result.reason}`);
-          if (command.type === "startBuilding" && !firstStart.has(command.kind)) firstStart.set(command.kind, view.tick);
-          if (firstWave === null && command.type === "attackMove" && command.unitIds.length >= 3) firstWave = view.tick;
-        }
-      }
-      advanceTick(match);
-    }
+    playOpponents(match, opponents, 20 * MINUTES, {
+      onCommand: (_player, view, command, result) => {
+        if (!result.ok) rejected.push(`${view.tick} ${JSON.stringify(command)}: ${result.reason}`);
+        if (command.type === "startBuilding" && !firstStart.has(command.kind)) firstStart.set(command.kind, view.tick);
+        if (firstWave === null && command.type === "attackMove" && command.unitIds.length >= 3) firstWave = view.tick;
+      },
+    });
     expect(rejected).toEqual([]);
     // The Barracks on the Match's first Tick, as on main before round 3.
     expect(firstStart.get("barracks")).toBe(0);

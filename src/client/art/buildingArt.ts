@@ -123,7 +123,7 @@ const CHEVRON = ["...L...", "..LLT..", ".LL.TT.", "LL...TT", ".......", ".LLTTT.
 
 /**
  * HQ: a long command hall with the Player's emblem, a cooling fan and a vehicle
- * door, beside a taller tower with a turning radar dish, a blinking mast and
+ * door, beside a taller block with a turning radar dish, a blinking mast and
  * a lit operations room.
  */
 const paintHq: Painter = (b, t, f) => {
@@ -138,7 +138,7 @@ const paintHq: Painter = (b, t, f) => {
     b.rect(5, y, 16, 1, C[3]);
     b.rect(5, y + 1, 16, 1, C[5]);
   }
-  // Shade where the hall meets the taller tower.
+  // Shade where the hall meets the taller block.
   b.rect(21, 5, 1, 22, C[2]);
   b.box(6, 8, 9, 9, t.dark, t.mid, t.dark, K);
   b.grid(7, 10, CHEVRON, L);
@@ -161,7 +161,7 @@ const paintHq: Painter = (b, t, f) => {
   b.px(8, 30, lamp.flood);
   b.px(17, 30, lamp.flood);
 
-  // Tower roof.
+  // The taller block's roof.
   b.box(23, 2, 11, 21, C[5], C[6], C[4], K);
   for (const y of [15, 18]) b.rect(25, y, 7, 1, C[4]);
   // The radar dish: an ellipse seen edge-on from above, turning once per loop.
@@ -185,7 +185,7 @@ const paintHq: Painter = (b, t, f) => {
   b.px(31, 11, Math.floor(f / 4) % 2 ? lamp.redOn : lamp.redOff);
   b.rect(25, 20, 3, 1, t.mid);
 
-  // Tower front wall with the operations room.
+  // The taller block's front wall with the operations room.
   b.rect(23, 23, 11, 12, K);
   b.rect(24, 23, 9, 11, C[3]);
   b.rect(24, 23, 9, 1, t.mid);
@@ -204,7 +204,7 @@ const STACK = [".kkkk.", "k6655k", "k6..4k", "k5..4k", "k5443k", "k6543k", "k654
 
 /**
  * Refinery: a copper storage tank piped into a processing hall with a glowing
- * stack, an Ore hopper in the roof and an unloading bay with a running belt.
+ * stack, an Ore hopper in the roof and an unloading hatch with a running belt.
  */
 const paintRefinery: Painter = (b, t, f) => {
   const L = legendFor(t);
@@ -213,9 +213,9 @@ const paintRefinery: Painter = (b, t, f) => {
   // The tank: a cylinder seen from above and in front, so its top is a disc and its wall a band below.
   const cx = 8.5;
   const topY = 7.5;
-  const botY = 12.5;
+  const bottomY = 12.5;
   const inBody = (x: number, y: number, r: number) =>
-    Math.hypot(x - cx, y - topY) <= r || Math.hypot(x - cx, y - botY) <= r || (Math.abs(x - cx) <= r && y >= topY && y <= botY);
+    Math.hypot(x - cx, y - topY) <= r || Math.hypot(x - cx, y - bottomY) <= r || (Math.abs(x - cx) <= r && y >= topY && y <= bottomY);
   for (let y = 0; y < 22; y++) {
     for (let x = 0; x < 18; x++) {
       if (!inBody(x, y, 7.5)) continue;
@@ -271,7 +271,7 @@ const paintRefinery: Painter = (b, t, f) => {
     }
   }
 
-  // Hall front wall and the unloading bay.
+  // Hall front wall and the unloading hatch.
   b.rect(19, 15, 16, 7, K);
   b.rect(20, 15, 14, 6, C[3]);
   b.rect(20, 15, 14, 1, t.mid);
@@ -280,7 +280,7 @@ const paintRefinery: Painter = (b, t, f) => {
   for (let x = 23; x < 32; x++) b.px(x, 17, (x >> 1) & 1 ? hazard.yellow : hazard.black);
   b.rect(23, 20, 9, 1, C[1]);
   for (let x = 23; x < 32; x += 2) b.px(x + (Math.floor(f / 2) % 2), 20, C[2]);
-  // Ore riding the belt out of the bay.
+  // Ore riding the belt out of the hatch.
   for (let i = 0; i < 3; i++) b.px(23 + ((i * 3 + Math.floor(f / 2)) % 8), 19, i === 0 ? ore.light : ore.mid);
   litWindow(b, 20, 18);
   b.px(33, 17, lamp.flood);
@@ -288,7 +288,7 @@ const paintRefinery: Painter = (b, t, f) => {
 };
 
 const CRATES = ["aaaa.aaa", "accb.acb", "acbb.abb", "akkk.akk"];
-const SANDBAGS = [".ZZS.ZZS.ZZS", "kZSskZSskZSs", ".kkk.kkk.kkk"];
+const SAND_SACKS = [".ZZS.ZZS.ZZS", "kZSskZSskZSs", ".kkk.kkk.kkk"];
 
 /** A hut with a pitched khaki roof (ridge running back from the viewer) and a band in the owner's colour. */
 function hut(b: Brush, t: Ramp, x: number, y: number, w: number, roofH: number, bandY: number, doorX: number): void {
@@ -315,7 +315,7 @@ function hut(b: Brush, t: Ramp, x: number, y: number, w: number, roofH: number, 
 
 /**
  * Barracks: two khaki-roofed huts in a yard of packed earth, with crates, a
- * wall of sandbags and the owner's flag flying from a pole.
+ * low bank of sacks of sand and the owner's flag flying from a pole.
  */
 const paintBarracks: Painter = (b, t, f) => {
   const L = legendFor(t);
@@ -336,7 +336,7 @@ const paintBarracks: Painter = (b, t, f) => {
   hut(b, t, 13, 1, 10, 11, 8, 18);
   litWindow(b, 15, 14);
 
-  b.grid(1, 21, SANDBAGS, L);
+  b.grid(1, 21, SAND_SACKS, L);
   b.grid(15, 19, CRATES, L);
   // Footpaths worn from the doors across the yard.
   for (const [x, y] of [[6, 18], [6, 19], [7, 20], [19, 18], [13, 19], [13, 21], [12, 22]] as const) b.px(x, y, ART.packedEarth[2]);
@@ -381,7 +381,7 @@ const paintVehicleFactory: Painter = (b, t, f) => {
     }
     for (let x = 3; x <= 23; x += 5) b.rect(x, y0 + 1, 1, 3, C[3]);
   }
-  // A welder at work under the glass: a flash that jumps from bay to bay.
+  // A welder at work under the glass: a flash that jumps from spot to spot.
   const weld = Math.floor(f / 8);
   if (f % 8 < 3) {
     const wx = 5 + ((weld * 7) % 17);
@@ -516,7 +516,7 @@ const paintHospital: Painter = (b, t, f) => {
   b.rect(10, 22, 4, 1, C[5]);
 };
 
-/** The arc's path across the generator's window in each of its four positions: one pixel row per column, from the top of the glass. */
+/** The arc's path across the Power Plant's window in each of its four positions: one pixel row per column, from the top of the glass. */
 const ARCS = [
   [1, 0, 1, 2, 1, 2],
   [2, 1, 0, 1, 2, 1],
@@ -542,19 +542,19 @@ function coolingStack(b: Brush, t: Ramp, cx: number, cy: number, puff: number): 
 }
 
 /**
- * Power Plant: a low generator hall trimmed in the owner's colour, with a
+ * Power Plant: a low turbine hall trimmed in the owner's colour, with a
  * glass window in its roof where the charge arcs, two cooling stacks at its
  * side that breathe steam, and a front wall with a switch panel whose lights run.
  */
 const paintPowerPlant: Painter = (b, t, f) => {
   slab(b, 24, 24, 47);
 
-  // Generator hall roof.
+  // Turbine hall roof.
   b.box(1, 2, 13, 14, C[4], C[6], C[3], K);
   b.rect(2, 3, 11, 1, t.mid);
   b.rect(2, 3, 1, 12, t.light);
   b.rect(12, 4, 1, 11, t.dark);
-  // The window over the generator: the one mark that says what this Building is for.
+  // The window over the turbine: the one mark that says what this Building is for.
   b.rect(3, 5, 8, 7, K);
   b.rect(4, 6, 6, 5, glass.dark);
   b.rect(4, 7, 1, 3, C[5]);

@@ -1,21 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { RIVERFORD } from "../game/maps/riverford";
 import {
-  advanceTick,
   type BuildingKind,
   type Command,
-  createMatch,
   getMatchStatus,
   getPlayerView,
-  issueCommand,
   type Match,
   OPPONENT,
-  TICKS_PER_SECOND,
 } from "../sim";
 import { addTestUnit, removeTestBuilding, setTestCredits } from "../sim/testing/setup";
 import { BUILDING_STATS } from "../sim/tuning";
-import { createOpponent, type Opponent, THINK_EVERY_TICKS } from "./opponent";
-import { base as stagedBase, BUILD_ORDER_DONE, play as stagedPlay, PLENTY, SECONDS } from "./testing/stage";
+import { createOpponent, type Opponent } from "./opponent";
+import {
+  base as stagedBase,
+  BUILD_ORDER_DONE,
+  MINUTES,
+  play as stagedPlay,
+  playOpponents,
+  PLENTY,
+  riverfordAgainstPassive,
+  riverfordWithTwoOpponents,
+  SECONDS,
+} from "./testing/stage";
 
 // The Opponent keeping itself in power, through its own seam (its Player view
 // in, Commands out) and by whole Matches. Staged, it plays Player 0 on
@@ -77,8 +82,8 @@ describe("Computer Opponent keeping itself in power", () => {
   });
 
   /**
-   * Everything the Opponent ever builds but the Power Plants for it: three Barracks, two Refineries, a Vehicle
-   * Factory, a Hospital and six Turrets draw 300, against the 250 its HQ and two Power Plants supply.
+   * Everything the Opponent ever builds but the Power Plants for it: three Barracks, two Refineries,
+   * a Vehicle Factory, a Hospital and six Turrets draw 300, against the 250 its HQ and two Power Plants supply.
    */
   function shortWithNothingElseToBuild(credits: number): Match {
     const all: BuildingKind[] = [...BUILD_ORDER_DONE, "barracks", "barracks", "hospital"];
@@ -120,28 +125,23 @@ describe("Computer Opponent keeping itself in power", () => {
 });
 
 describe("Computer Opponent's power over a whole Match on Riverford", () => {
-  const MINUTES = 60 * TICKS_PER_SECOND;
-
   it("is never short of power against a passive Player, and its first wave sets off on the Tick waves may", () => {
-    const match = createMatch(RIVERFORD, 7);
-    const opponent = createOpponent(1, 7);
+    const { match, opponents } = riverfordAgainstPassive();
     const shortAt: number[] = [];
     const rejected: string[] = [];
     let firstWave: number | null = null;
     let plants = 0;
-    for (let t = 0; t < 20 * MINUTES && getMatchStatus(match).state === "running"; t++) {
-      if (t % THINK_EVERY_TICKS === 0) {
-        const view = getPlayerView(match, 1);
-        for (const command of opponent.think(view)) {
-          if (!issueCommand(match, 1, command).ok) rejected.push(`${view.tick} ${JSON.stringify(command)}`);
-          // A wave is several Units sent together by Attack-move; the scout goes alone on a plain move.
-          if (firstWave === null && command.type === "attackMove" && command.unitIds.length >= 3) firstWave = view.tick;
-          if (command.type === "startBuilding" && command.kind === "powerPlant") plants++;
-        }
-      }
-      advanceTick(match);
-      if (getPlayerView(match, 1).power.short) shortAt.push(t);
-    }
+    playOpponents(match, opponents, 20 * MINUTES, {
+      onCommand: (_player, view, command, result) => {
+        if (!result.ok) rejected.push(`${view.tick} ${JSON.stringify(command)}`);
+        // A wave is several Units sent together by Attack-move; the scout goes alone on a plain move.
+        if (firstWave === null && command.type === "attackMove" && command.unitIds.length >= 3) firstWave = view.tick;
+        if (command.type === "startBuilding" && command.kind === "powerPlant") plants++;
+      },
+      afterTick: (ticksBefore) => {
+        if (getPlayerView(match, 1).power.short) shortAt.push(ticksBefore);
+      },
+    });
     expect(shortAt).toEqual([]);
     expect(rejected).toEqual([]);
     expect(plants).toBeGreaterThan(0);
@@ -152,38 +152,29 @@ describe("Computer Opponent's power over a whole Match on Riverford", () => {
   }, 60_000);
 
   it("two Opponents are short only while they cannot pay for a Power Plant or have no HQ, and one wins inside thirty minutes", () => {
-    const match = createMatch(RIVERFORD, 3);
-    const seats = [
-      { player: 0 as const, opponent: createOpponent(0, 11), firstWave: null as number | null },
-      { player: 1 as const, opponent: createOpponent(1, 12), firstWave: null as number | null },
-    ];
+    const { match, opponents } = riverfordWithTwoOpponents();
+    const firstWave: [number | null, number | null] = [null, null];
     const cost = BUILDING_STATS.powerPlant.cost;
     /** Thinks at which a Player was short, had an HQ free to build and the Credits for a Power Plant, and started none. */
     const idleWhileShort: string[] = [];
     /** Commands either Opponent gave that were not accepted: none, as each builds and trains only what is not locked. */
     const rejected: string[] = [];
-    for (let t = 0; t < 30 * MINUTES && getMatchStatus(match).state === "running"; t++) {
-      if (t % THINK_EVERY_TICKS === 0) {
-        for (const seat of seats) {
-          const view = getPlayerView(match, seat.player);
-          const commands = seat.opponent.think(view);
-          for (const command of commands) {
-            const result = issueCommand(match, seat.player, command);
-            if (!result.ok) rejected.push(`Player ${seat.player} at ${view.tick} ${JSON.stringify(command)}: ${result.reason}`);
-            if (seat.firstWave === null && command.type === "attackMove" && command.unitIds.length >= 3) seat.firstWave = view.tick;
-          }
-          const hasHq = view.buildings.some((b) => b.owner === seat.player && b.kind === "hq");
-          const startsPlant = commands.some((c) => c.type === "startBuilding" && c.kind === "powerPlant");
-          if (view.power.short && hasHq && !view.production && view.credits >= cost && !startsPlant) {
-            idleWhileShort.push(`Player ${seat.player} at ${view.tick}`);
-          }
+    playOpponents(match, opponents, 30 * MINUTES, {
+      onCommand: (player, view, command, result) => {
+        if (!result.ok) rejected.push(`Player ${player} at ${view.tick} ${JSON.stringify(command)}: ${result.reason}`);
+        if (firstWave[player] === null && command.type === "attackMove" && command.unitIds.length >= 3) firstWave[player] = view.tick;
+      },
+      afterThink: (player, view, commands) => {
+        const hasHq = view.buildings.some((b) => b.owner === player && b.kind === "hq");
+        const startsPlant = commands.some((c) => c.type === "startBuilding" && c.kind === "powerPlant");
+        if (view.power.short && hasHq && !view.production && view.credits >= cost && !startsPlant) {
+          idleWhileShort.push(`Player ${player} at ${view.tick}`);
         }
-      }
-      advanceTick(match);
-    }
+      },
+    });
     expect(idleWhileShort).toEqual([]);
     expect(rejected).toEqual([]);
-    expect(seats.map((s) => s.firstWave)).toEqual([5400, 5400]);
+    expect(firstWave).toEqual([5400, 5400]);
     expect(getMatchStatus(match).state).toBe("victory");
   }, 120_000);
 });

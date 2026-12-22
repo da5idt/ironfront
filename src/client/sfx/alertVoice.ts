@@ -5,7 +5,7 @@ import type { AlertVoice } from "./alerts";
 // pickLocalVoice, which is pure and tested: only a voice on the computer
 // itself is ever used. A browser may also list voices run by a remote
 // service, and speaking with one sends the text there; nothing the game does
-// may leave the machine (spec #16), so with no local voice the alert is not
+// may leave the computer (spec #16), so with no local voice the alert is not
 // spoken at all and alerts.ts falls back to the chime and the text.
 
 /** The parts of a SpeechSynthesisVoice the choice is made on. */

@@ -11,12 +11,13 @@ import {
   type PlayerId,
   UNIT_STATS,
 } from "./index";
-import { openMap } from "./testing/maps";
+import { openMap, testMap } from "./testing/maps";
 import {
   addTestBuilding,
   addTestUnit,
   removeTestBuilding,
   run,
+  runUntil,
   setTestBuildingHp,
   setTestCredits,
   snapshot,
@@ -147,12 +148,25 @@ describe("the Sell Command", () => {
   });
 
   it("sends Harvesters on to another Refinery when theirs is sold", () => {
-    const match = createMatch(openMap(30, 30), 1);
-    addTestBuilding(match, 0, "refinery", { x: 0, y: 6 });
-    const first = own(match, 0, "refinery").id;
-    expect(sell(match, first)).toEqual({ ok: true });
-    run(match, 200);
-    expect(getPlayerView(match, 0).buildings.filter((b) => b.owner === 0 && b.kind === "refinery")).toHaveLength(1);
+    // One Ore Cell at (5,7), a few Cells below Player 0's Refinery; a second Refinery far below it, at (0..2, 16..17).
+    const rows = Array.from({ length: 30 }, (_, y) => (y === 7 ? ".....*" + ".".repeat(24) : ".".repeat(30)));
+    const match = createMatch(testMap(rows), 1);
+    addTestBuilding(match, 0, "refinery", { x: 0, y: 16 });
+    const [first, second] = getPlayerView(match, 0).buildings.filter((b) => b.owner === 0 && b.kind === "refinery");
+    const harvester = () => getPlayerView(match, 0).units.find((u) => u.owner === 0 && u.kind === "harvester")!;
+    runUntil(match, () => harvester().cargo >= ECONOMY.harvesterCapacity);
+    // Full, and on its way up from the Ore to the first Refinery, much the nearer of the two.
+    runUntil(match, () => harvester().y < 5);
+    expect(sell(match, first!.id)).toEqual({ ok: true });
+    const credits = getPlayerView(match, 0).credits;
+
+    runUntil(match, () => harvester().cargo === 0);
+    expect(getPlayerView(match, 0).credits).toBe(credits + ECONOMY.harvesterCapacity * ECONOMY.creditsPerOre);
+    // It emptied beside the second Refinery: in a Cell touching its footprint.
+    const at = { x: Math.floor(harvester().x), y: Math.floor(harvester().y) };
+    expect(at.x).toBeLessThanOrEqual(second!.x + second!.width);
+    expect(at.y).toBeGreaterThanOrEqual(second!.y - 1);
+    expect(at.y).toBeLessThanOrEqual(second!.y + second!.height);
   });
 });
 
@@ -184,6 +198,19 @@ describe("a sale in the Player view", () => {
     expect(getPlayerView(seen.match, 1).sales).toMatchObject([{ buildingId: seen.barracks, kind: "barracks", owner: 0 }]);
   });
 
+  it("is gone from both views on the Command, before a Tick has run, where the other Player sees its Cells", () => {
+    const { match, barracks } = withBarracks();
+    addTestUnit(match, 1, "rifleman", { x: 3, y: 7 });
+    run(match, 1);
+    expect(getPlayerView(match, 1).buildings.find((b) => b.id === barracks)).toMatchObject({ remembered: false });
+    sell(match, barracks);
+    for (const player of [0, 1] as const) {
+      const view = getPlayerView(match, player);
+      expect(view.buildings.some((b) => b.id === barracks), `Player ${player}`).toBe(false);
+      expect(view.sales.map((s) => s.buildingId), `Player ${player}`).toEqual([barracks]);
+    }
+  });
+
   it("keeps a Building sold out of the other Player's sight in that Player's view as remembered", () => {
     const { match, barracks } = withBarracks();
     const scout = addTestUnit(match, 1, "rifleman", { x: 3, y: 7 });
@@ -191,6 +218,7 @@ describe("a sale in the Player view", () => {
     issueCommand(match, 1, { type: "move", unitIds: [scout], target: { x: 20, y: 20 } });
     run(match, 200);
     sell(match, barracks);
+    expect(getPlayerView(match, 1).buildings.find((b) => b.id === barracks)).toMatchObject({ remembered: true });
     run(match, 1);
     expect(getPlayerView(match, 1).buildings.find((b) => b.id === barracks)).toMatchObject({ remembered: true });
   });

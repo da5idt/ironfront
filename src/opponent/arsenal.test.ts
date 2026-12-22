@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { RIVERFORD } from "../game/maps/riverford";
 import {
   advanceTick,
   type Command,
-  createMatch,
   getMatchStatus,
   getPlayerView,
   issueCommand,
@@ -12,14 +10,26 @@ import {
   OPPONENT,
   type PlayerId,
   type PlayerView,
-  TICKS_PER_SECOND,
   UNIT_STATS,
   type UnitKind,
 } from "../sim";
 import { addTestUnit, removeTestBuilding, setTestCredits, setTestOre } from "../sim/testing/setup";
-import { trainCommands } from "./economy";
-import { createOpponent, type Opponent, THINK_EVERY_TICKS } from "./opponent";
-import { base as stagedBase, BUILD_ORDER_DONE, type Given, opponentPastItsFirstWave, play, PLENTY, SECONDS } from "./testing/stage";
+import { MIXED_IN, trainCommands, TUNED_ARSENAL } from "./economy";
+import { createOpponent, type Opponent } from "./opponent";
+import {
+  base as stagedBase,
+  BUILD_ORDER_DONE,
+  type Given,
+  MINUTES,
+  type OpponentPlaying,
+  opponentPastItsFirstWave,
+  play,
+  playOpponents,
+  PLENTY,
+  riverfordAgainstPassive,
+  riverfordWithTwoOpponents,
+  SECONDS,
+} from "./testing/stage";
 
 // The Opponent's Tanks and Rocket Gunners: staged bases through its own seam
 // (its Player view in, Commands out), and whole Matches on Riverford.
@@ -35,8 +45,9 @@ const RALLY = { x: 6, y: 6 };
 const NO_ARSENAL = { tank: 0, rocketGunner: 0 };
 
 /** The kinds that make up the Opponent's army: what it trains to fight and sends in its waves. */
-const ARMY = ["rifleman", "raider", "tank", "rocketGunner"] as const;
-const isArmyKind = (kind: UnitKind): kind is (typeof ARMY)[number] => (ARMY as readonly UnitKind[]).includes(kind);
+const ARMY = ["rifleman", "raider", ...MIXED_IN.map(({ kind }) => kind)] as const;
+type ArmyKind = (typeof ARMY)[number];
+const isArmyKind = (kind: UnitKind): kind is ArmyKind => (ARMY as readonly UnitKind[]).includes(kind);
 
 const trained = (given: readonly Given[], kind: UnitKind): Given[] =>
   given.filter((g) => g.command.type === "train" && g.command.kind === kind);
@@ -53,8 +64,8 @@ function kindsById(view: PlayerView, player: PlayerId): Map<number, UnitKind> {
 }
 
 /** The Player's own army Units, those inside its Troop Carriers too, by kind. */
-function armyOf(match: Match, player: PlayerId): Record<(typeof ARMY)[number], number> & { all: number } {
-  const counts = { rifleman: 0, raider: 0, tank: 0, rocketGunner: 0, all: 0 };
+function armyOf(match: Match, player: PlayerId): Record<ArmyKind, number> & { all: number } {
+  const counts = { ...(Object.fromEntries(ARMY.map((kind) => [kind, 0])) as Record<ArmyKind, number>), all: 0 };
   for (const kind of kindsById(getPlayerView(match, player), player).values()) {
     if (!isArmyKind(kind)) continue;
     counts[kind]++;
@@ -122,14 +133,14 @@ describe("Computer Opponent training Tanks and Rocket Gunners", () => {
 
   it("trains no Rocket Gunner while its Vehicle Factory is gone, goes on with Riflemen, and has no Command rejected", () => {
     const { match, opponent } = pastFirstWave();
-    const factory = () => getPlayerView(match, 0).buildings.find((b) => b.owner === 0 && b.kind === "vehicleFactory");
-    removeTestBuilding(match, factory()!.id);
+    const vehicleFactory = () => getPlayerView(match, 0).buildings.find((b) => b.owner === 0 && b.kind === "vehicleFactory");
+    removeTestBuilding(match, vehicleFactory()!.id);
     let backAt: number | null = null;
     // `play` holds every Command to be accepted. The HQ starts a new Vehicle Factory at once and takes a while over it.
     const given = play(match, opponent, 120 * SECONDS, {
       before: (command) => {
         setTestCredits(match, 0, PLENTY);
-        if (backAt === null && factory()) backAt = getPlayerView(match, 0).tick;
+        if (backAt === null && vehicleFactory()) backAt = getPlayerView(match, 0).tick;
         if (command.type === "train") expect(getPlayerView(match, 0).locked.units[command.kind], command.kind).toBeUndefined();
       },
     });
@@ -162,7 +173,7 @@ describe("Computer Opponent short of a Tank's cost", () => {
     advanceTick(match);
     const view = getPlayerView(match, 0);
     expect(view.map.ore.some((amount) => amount > 0)).toBe(ore > 0);
-    return trainCommands(view, FIRST_WAVE_OUT).flatMap((c) => (c.type === "train" ? [c.kind] : []));
+    return trainCommands(view, FIRST_WAVE_OUT, TUNED_ARSENAL, 0).flatMap((c) => (c.type === "train" ? [c.kind] : []));
   }
 
   it("saves for the Tank while it knows of Ore", () => {
@@ -223,20 +234,13 @@ describe("Computer Opponent's wave with Tanks and Rocket Gunners at home", () =>
     const carrier = addTestUnit(match, 0, "troopCarrier", { x: 12, y: 12 });
     const given = play(match, createOpponent(0, 1), WAVE_SETS_OFF, setsOff);
     const boards = given.flatMap((g) => (g.command.type === "board" ? [g.command] : []));
-    // Five seats: every one of the wave on foot, and not the Tank.
+    // Five places inside: every one of the wave on foot, and not the Tank.
     expect(boards).toEqual([{ type: "board", unitIds: [...riflemen, ...gunners], targetId: carrier }]);
     const aboard = getPlayerView(match, 0).units.find((u) => u.id === carrier)!.passengers!;
     expect(aboard.filter((p) => p.kind === "rocketGunner").map((p) => p.id)).toEqual(gunners);
     expect(firstWave(given).unitIds).toEqual([tank]);
   });
 });
-
-const MINUTES = 60 * TICKS_PER_SECOND;
-
-interface Seat {
-  readonly player: PlayerId;
-  readonly opponent: Opponent;
-}
 
 /** A group of several Units sent on by one Attack-move: a wave setting off, or being led on. */
 interface WaveSeen {
@@ -251,34 +255,28 @@ interface Played {
   readonly rejected: readonly string[];
   readonly waves: readonly WaveSeen[];
   /** The Tick at which each Player was first seen with a Vehicle Factory standing. */
-  readonly factoryStoodAt: ReadonlyMap<PlayerId, number>;
+  readonly vehicleFactoryStoodAt: ReadonlyMap<PlayerId, number>;
 }
 
-/** Plays a Match on Riverford the way the client does, and keeps what the Opponents were seen to do. */
-function playRiverford(seed: number, seats: readonly Seat[], ticks: number): Played {
-  const match = createMatch(RIVERFORD, seed);
+/** Plays a whole Match on Riverford, and keeps what the Opponents were seen to do. */
+function playRiverford({ match, opponents }: { match: Match; opponents: readonly OpponentPlaying[] }, ticks: number): Played {
   const rejected: string[] = [];
   const waves: WaveSeen[] = [];
-  const factoryStoodAt = new Map<PlayerId, number>();
-  let tick = 0;
-  for (; tick < ticks && getMatchStatus(match).state === "running"; tick++) {
-    if (tick % THINK_EVERY_TICKS === 0) {
-      for (const { player, opponent } of seats) {
-        const view = getPlayerView(match, player);
-        if (!factoryStoodAt.has(player) && view.buildings.some((b) => b.owner === player && b.kind === "vehicleFactory")) {
-          factoryStoodAt.set(player, view.tick);
-        }
-        const kinds = kindsById(view, player);
-        for (const command of opponent.think(view)) {
-          const result = issueCommand(match, player, command);
-          if (!result.ok) rejected.push(`${view.tick} ${JSON.stringify(command)}: ${result.reason}`);
-          if (isSeveralSentOn(command)) waves.push({ player, tick: view.tick, kinds: command.unitIds.map((id) => kinds.get(id)!) });
-        }
+  const vehicleFactoryStoodAt = new Map<PlayerId, number>();
+  let kinds = new Map<number, UnitKind>();
+  const endTick = playOpponents(match, opponents, ticks, {
+    beforeThink: (player, view) => {
+      if (!vehicleFactoryStoodAt.has(player) && view.buildings.some((b) => b.owner === player && b.kind === "vehicleFactory")) {
+        vehicleFactoryStoodAt.set(player, view.tick);
       }
-    }
-    advanceTick(match);
-  }
-  return { status: getMatchStatus(match), endTick: tick, rejected, waves, factoryStoodAt };
+      kinds = kindsById(view, player);
+    },
+    onCommand: (player, view, command, result) => {
+      if (!result.ok) rejected.push(`${view.tick} ${JSON.stringify(command)}: ${result.reason}`);
+      if (isSeveralSentOn(command)) waves.push({ player, tick: view.tick, kinds: command.unitIds.map((id) => kinds.get(id)!) });
+    },
+  });
+  return { status: getMatchStatus(match), endTick, rejected, waves, vehicleFactoryStoodAt };
 }
 
 /** The only Unit sent out alone by Attack-move is a wave's Troop Carrier; the scout goes on a plain move. */
@@ -287,49 +285,51 @@ function isSeveralSentOn(command: Command): command is Extract<Command, { type: 
 }
 
 describe("Computer Opponent with Tanks and Rocket Gunners over whole Matches on Riverford", () => {
-  const twoOpponents = (arsenal?: typeof NO_ARSENAL): Seat[] => [
-    { player: 0, opponent: createOpponent(0, 11, arsenal) },
-    { player: 1, opponent: createOpponent(1, 12, arsenal) },
-  ];
+  // The same two Matches with both shares at 0, played once for the tests that hold a Match to how it went before.
+  let before: { passive: Played; two: Played } | undefined;
+  const withBothSharesAt0 = () =>
+    (before ??= {
+      passive: playRiverford(riverfordAgainstPassive(NO_ARSENAL), 20 * MINUTES),
+      two: playRiverford(riverfordWithTwoOpponents(NO_ARSENAL), 30 * MINUTES),
+    });
+  const firstWaveOf = (played: Played, player: PlayerId) => played.waves.find((w) => w.player === player)!;
 
-  it("sends a first wave no smaller and no later than before, against a passive Player it then beats", () => {
-    const played = playRiverford(7, [{ player: 1, opponent: createOpponent(1, 7) }], 20 * MINUTES);
+  it("sends the first wave it sends with both shares at 0, on the same Tick, against a passive Player it then beats", () => {
+    const played = playRiverford(riverfordAgainstPassive(), 20 * MINUTES);
     expect(played.rejected).toEqual([]);
-    const first = played.waves[0]!;
+    const first = firstWaveOf(played, 1);
     expect(first.tick).toBe(OPPONENT.firstWaveTick);
-    expect(first.kinds.length).toBeGreaterThanOrEqual(OPPONENT.firstWave);
+    expect(first).toEqual(firstWaveOf(withBothSharesAt0().passive, 1));
     expect(played.status).toEqual({ state: "victory", winner: 1 });
-  }, 60_000);
+  }, 120_000);
 
   it("brings a Tank and a Rocket Gunner in a wave once it has had a Vehicle Factory for a few minutes", () => {
-    const played = playRiverford(3, twoOpponents(), 30 * MINUTES);
+    const played = playRiverford(riverfordWithTwoOpponents(), 30 * MINUTES);
     expect(played.rejected).toEqual([]);
     // Still a Victory inside the half hour the two-Opponent Match is held to.
     expect(played.status.state).toBe("victory");
     for (const player of [0, 1] as const) {
       const own = played.waves.filter((w) => w.player === player);
-      // Each one's first wave is as early and as large as it was.
+      // Each one's first wave is the one it sends with both shares at 0: as early, as large, and of the same kinds.
       expect(own[0]!.tick, `Player ${player}`).toBe(OPPONENT.firstWaveTick);
-      expect(own[0]!.kinds.length, `Player ${player}`).toBeGreaterThanOrEqual(OPPONENT.firstWave);
-      const later = own.filter((w) => w.tick >= played.factoryStoodAt.get(player)! + 3 * MINUTES);
+      expect(own[0], `Player ${player}`).toEqual(firstWaveOf(withBothSharesAt0().two, player));
+      const later = own.filter((w) => w.tick >= played.vehicleFactoryStoodAt.get(player)! + 3 * MINUTES);
       const mixed = later.filter((w) => w.kinds.includes("tank") && w.kinds.includes("rocketGunner"));
       expect(mixed.length, `Player ${player}, of its ${later.length} later waves`).toBeGreaterThan(0);
     }
-  }, 60_000);
+  }, 120_000);
 
   it("plays as it did before with both shares at 0: no Tank, no Rocket Gunner, and each Match ends on the same Tick", () => {
-    const passive = playRiverford(7, [{ player: 1, opponent: createOpponent(1, 7, NO_ARSENAL) }], 20 * MINUTES);
-    const two = playRiverford(3, twoOpponents(NO_ARSENAL), 30 * MINUTES);
+    const { passive, two } = withBothSharesAt0();
     for (const played of [passive, two]) {
       expect(played.rejected).toEqual([]);
       expect(played.waves.flatMap((w) => w.kinds).filter((kind) => kind === "tank" || kind === "rocketGunner")).toEqual([]);
     }
-    // The Ticks these two Matches ended on before the Opponent knew of Tanks and Rocket Gunners (the branch of #101 at
-    // 3ac153d, measured there): a Match is replayed exactly from its seeds, so one Command more or less,
-    // anywhere in it, would move them.
+    // The Ticks these two Matches end on with both shares at 0, measured on `main` at c7c3f3b: a Match is replayed
+    // exactly from its seeds, so one Command more or less, anywhere in it, would move them.
     expect(passive.status).toEqual({ state: "victory", winner: 1 });
     expect(passive.endTick).toBe(7534);
     expect(two.status).toEqual({ state: "victory", winner: 0 });
     expect(two.endTick).toBe(23438);
-  }, 60_000);
+  }, 120_000);
 });

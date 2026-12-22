@@ -18,8 +18,8 @@ import { decideVictory } from "./victory";
 // The moves under way are noted before anything walks, which is how Collecting
 // knows a Troop Carrier arrived this Tick.
 // Collecting comes after the fight, which is what tells it that a Troop Carrier
-// lost health on the Tick it stopped, and before the Tend, so an idle support
-// Unit is taken in before it looks for work.
+// lost health on the Tick it stopped, and before the Tend, so an idle
+// support Unit is taken in before it looks for work.
 export type System = (m: MatchState) => void;
 
 export const SYSTEMS: readonly System[] = [

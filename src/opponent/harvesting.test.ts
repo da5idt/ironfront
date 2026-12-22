@@ -16,8 +16,8 @@ import {
 } from "../sim";
 import { testMap } from "../sim/testing/maps";
 import { addTestBuilding, addTestUnit, setTestCredits, setTestOre, setTestUnitHp } from "../sim/testing/setup";
-import { buildCommands, createPlacementMemory, type PlacementMemory, trainCommands, type WaveNeeds } from "./economy";
-import { chooseOre, type DangerMemory, GONE_RADIUS, harvestCommands, type PassedOver, rememberDanger } from "./harvesting";
+import { buildCommands, createPlacementMemory, type PlacementMemory, trainCommands, TUNED_ARSENAL, type WaveNeeds } from "./economy";
+import { chooseOre, type DangerMemory, harvestCommands, type PassedOver, rememberDanger } from "./harvesting";
 import { createOpponent, THINK_EVERY_TICKS } from "./opponent";
 
 // 40x40: Player 0's Refinery covers (4..6, 0..1). A near Ore Field at (8..9, 8)
@@ -121,14 +121,14 @@ describe("a Harvester kept off the near field by an enemy fighter", () => {
     const whileRemembered = Math.floor(OPPONENT.dangerTicks / THINK_EVERY_TICKS) - 5;
     expect(think(whileRemembered)).toEqual([]);
     expect(getPlayerView(match, 0).units.some((u) => u.id === enemy)).toBe(false);
-    // The sighting is old soon after; a full Harvester unloads first, so allow it a trip home.
+    // The sighting is old soon after; a full Harvester unloads first, so allow it the way home.
     expect(think(120)).toEqual([NEAR]);
     expect(getPlayerView(match, 0).map.ore[FAR.y * 40 + FAR.x]).toBeGreaterThan(0);
   });
 
   it("looks at enough ground round a last sighting: no Unit gets farther than that between two thinks", () => {
     const fastest = Math.max(...Object.values(UNIT_STATS).map((stats) => stats.speed));
-    expect((fastest * THINK_EVERY_TICKS) / TICKS_PER_SECOND).toBeLessThanOrEqual(GONE_RADIUS);
+    expect((fastest * THINK_EVERY_TICKS) / TICKS_PER_SECOND).toBeLessThanOrEqual(OPPONENT.goneRadius);
   });
 
   it("goes back at once when the fighter is seen to fall, as a scout shot at the rally point is", () => {
@@ -159,11 +159,11 @@ describe("the Opponent short of Harvesters", () => {
   it("keeps a Harvester's worth back from army and Turrets", () => {
     const view = shortOfHarvesters(1000);
     expect(buildCommands(view, createPlacementMemory(), BEFORE_FIRST_WAVE)).toEqual([]);
-    expect(trainCommands(view, BEFORE_FIRST_WAVE).map((c) => c.type === "train" && c.kind)).toEqual(["harvester"]);
+    expect(trainCommands(view, BEFORE_FIRST_WAVE, TUNED_ARSENAL, 0).map((c) => c.type === "train" && c.kind)).toEqual(["harvester"]);
   });
 
   it("trains no army while it can't yet afford the Harvester", () => {
-    expect(trainCommands(shortOfHarvesters(600), BEFORE_FIRST_WAVE)).toEqual([]);
+    expect(trainCommands(shortOfHarvesters(600), BEFORE_FIRST_WAVE, TUNED_ARSENAL, 0)).toEqual([]);
   });
 
   it("does not train the Harvester with the Credits its HQ spends on a Refinery in the same think: no Command is rejected", () => {
@@ -187,24 +187,24 @@ describe("the Opponent's HQ with nowhere to place a finished Building", () => {
     if (y >= 24) return "~".repeat(20) + ".".repeat(10);
     return "~".repeat(30);
   });
-  const readyFactory = (): PlayerView => ({
+  const readyVehicleFactory = (): PlayerView => ({
     ...getPlayerView(createMatch(testMap(cramped), 1), 0),
     production: { kind: "vehicleFactory", progress: 1, ready: true },
   });
   /** Thinks until the HQ cancels, returning how many it took. */
-  const thinksUntilCancel = (view: PlayerView, failures: PlacementMemory): number => {
+  const thinksUntilCancel = (view: PlayerView, memory: PlacementMemory): number => {
     for (let n = 1; n <= 100; n++) {
-      if (buildCommands(view, failures, BEFORE_FIRST_WAVE).some((c) => c.type === "cancelBuilding")) return n;
+      if (buildCommands(view, memory, BEFORE_FIRST_WAVE).some((c) => c.type === "cancelBuilding")) return n;
     }
     return Infinity;
   };
 
   it("gives every finished Building the full number of tries, even after an earlier one was cancelled", () => {
-    const failures = createPlacementMemory();
-    const first = thinksUntilCancel(readyFactory(), failures);
+    const memory = createPlacementMemory();
+    const first = thinksUntilCancel(readyVehicleFactory(), memory);
     expect(first).toBeGreaterThan(1);
     expect(first).toBeLessThan(Infinity);
     // The next Building gets as long as the first did, so start and cancel can't follow each other every think.
-    expect(thinksUntilCancel(readyFactory(), failures)).toBe(first);
+    expect(thinksUntilCancel(readyVehicleFactory(), memory)).toBe(first);
   });
 });

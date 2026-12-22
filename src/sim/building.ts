@@ -3,7 +3,7 @@ import { OK, reject } from "./commands";
 import type { CommandHandler } from "./handlers";
 import { placementProblemIn, planBuildingLine } from "./placement";
 import { workShares } from "./power";
-import { lockedBuildingReason } from "./prerequisites";
+import { lockedReason } from "./prerequisites";
 import type { BuildingState, MatchState, ProductionState } from "./state";
 import { addBuilding, cellIndex, isWalkable, spawnUnit } from "./state";
 import { BUILDING_STATS } from "./tuning";
@@ -69,7 +69,7 @@ export const handleStartBuilding: CommandHandler<"startBuilding"> = (m, player, 
   if (!HQ_BUILDS.includes(command.kind)) return reject("the HQ cannot build that");
   if (!hasHq(m, player)) return reject("no HQ");
   // Asked here and nowhere later: a Building already in production is finished and placed whatever is lost meanwhile.
-  const locked = lockedBuildingReason(m, player, command.kind);
+  const locked = lockedReason(m, player, { building: command.kind });
   if (locked) return reject(locked);
   if (state.production) {
     return reject(isFinished(state.production) ? "a finished Building waits to be placed" : "already building");
@@ -128,9 +128,11 @@ export const handlePlaceBuilding: CommandHandler<"placeBuilding"> = (m, player, 
   state.production = null;
   const placed: BuildingState[] = [];
   for (const cell of plan.cells.slice(0, plan.placed)) {
-    // All that can differ from the view and still be in the way: the view holds this Player's own Units and
-    // Buildings whole, and a hidden Unit is moved aside. So the one it was to be is used up, the first of a
-    // line too, its cost comes back, and the Player is told that much and no more.
+    // What can be in the way where the view shows none: a Building of the other Player that this Player has no
+    // sighting of. That is one out of its sight, or one that went up since the last Tick, when sightings were
+    // last taken, even on a Cell in sight. The view holds this Player's own Units and Buildings whole, and a
+    // hidden Unit is moved aside. So the one it was to be is used up, the first of a line too, its cost comes
+    // back, and the Player is told that much and no more.
     if (buildingUnder(m, p.kind, cell)) {
       state.credits += cost;
       m.blockedPlacements.push({ kind: p.kind, owner: player, x: cell.x, y: cell.y, width, height, tick: m.tick });

@@ -803,14 +803,14 @@ describe("a newly trained Troop Carrier", () => {
     const match = createMatch(openMap(30, 30), 1);
     const site = { x: 10, y: 10 };
     addTestBuilding(match, 0, "vehicleFactory", site);
-    const factory = getPlayerView(match, 0).buildings.find((b) => b.kind === "vehicleFactory")!.id;
+    const vehicleFactory = getPlayerView(match, 0).buildings.find((b) => b.kind === "vehicleFactory")!.id;
     // Farther from the Vehicle Factory's far edge than a Drive that ends in Collecting is long, wherever beside it the new Unit appears.
     const rally = { x: site.x + BUILDING_STATS.vehicleFactory.width + LONG_DRIVE + 1, y: site.y + LONG_DRIVE };
     const beside = addTestUnit(match, 0, "rifleman", { x: rally.x + 1, y: rally.y });
     const below = addTestUnit(match, 0, "rifleman", { x: rally.x, y: rally.y + TROOP_CARRIER.collectRadius });
     setTestCredits(match, 0, UNIT_STATS.troopCarrier.cost);
-    expect(issueCommand(match, 0, { type: "setRallyPoint", buildingId: factory, target: rally })).toEqual({ ok: true });
-    expect(issueCommand(match, 0, { type: "train", buildingId: factory, kind: "troopCarrier" })).toEqual({ ok: true });
+    expect(issueCommand(match, 0, { type: "setRallyPoint", buildingId: vehicleFactory, target: rally })).toEqual({ ok: true });
+    expect(issueCommand(match, 0, { type: "train", buildingId: vehicleFactory, kind: "troopCarrier" })).toEqual({ ok: true });
     const carrier = (): UnitView | undefined => getPlayerView(match, 0).units.find((u) => u.kind === "troopCarrier");
     runUntil(match, () => carrier() !== undefined && carrier()!.x === rally.x + 0.5 && carrier()!.y === rally.y + 0.5);
     expect(carrier()!.passengers!.map((p) => p.id)).toEqual([beside, below]);

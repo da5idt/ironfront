@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { type BuildingView, type CellPos, getPlayerView, type MapDef, type Match, OPPONENT, type PlayerView, type UnitView } from "../sim";
+import { type BuildingView, cellIndexIn, type CellPos, getPlayerView, type MapDef, type Match, OPPONENT, type PlayerView, type UnitView } from "../sim";
 import { openMap, testMap } from "../sim/testing/maps";
-import { addTestBuilding, addTestUnit, setTestCredits, setTestUnitHp } from "../sim/testing/setup";
+import { addTestBuilding, addTestUnit, run, setTestCredits, setTestUnitHp } from "../sim/testing/setup";
 import { createOpponent } from "./opponent";
 import { inTheWay } from "./walls";
 import { base, BUILD_ORDER_DONE, type Given, play, SECONDS } from "./testing/stage";
@@ -89,12 +89,12 @@ function exploreRingArea(match: Match, area: typeof RING = RING): void {
       if (Math.abs(x - LOOKOUT.x) > 1 || Math.abs(y - LOOKOUT.y) > 1) scouts.push(addTestUnit(match, 0, "rifleman", { x, y }));
     }
   }
-  play(match, createOpponent(0, 2), 2);
+  run(match, 2);
   for (const id of scouts) setTestUnitHp(match, id, 0);
-  play(match, createOpponent(0, 2), 2);
-  const { visibility, width } = getPlayerView(match, 0).map;
+  run(match, 2);
+  const { map } = getPlayerView(match, 0);
   for (let y = area.top; y <= area.bottom; y++) {
-    for (let x = area.left; x <= area.right; x++) expect(visibility[y * width + x], `${x},${y}`).not.toBe("unexplored");
+    for (let x = area.left; x <= area.right; x++) expect(map.visibility[cellIndexIn(map, x, y)], `${x},${y}`).not.toBe("unexplored");
   }
 }
 
@@ -334,7 +334,7 @@ describe("what is in the way of a Unit that ended short, from its Player's view"
 
   it("is a Cell out of sight on the way, a new one each time, until none is left to look at", () => {
     const { view, unit, goal } = farFromTheKeep();
-    const { visibility, width } = view.map;
+    const { visibility } = view.map;
     const looked = new Set<number>();
     /** More Cells than any route across a Map of 40 by 40 open Cells has. */
     const noRouteIsLonger = 80;
@@ -344,7 +344,7 @@ describe("what is in the way of a Unit that ended short, from its Player's view"
       const answer = inTheWay(view, unit, goal, "inSight", looked);
       if (answer === null) break;
       if (!("lookAt" in answer)) throw new Error("no Wall is known, so none can be in the way");
-      const cell = answer.lookAt.y * width + answer.lookAt.x;
+      const cell = cellIndexIn(view.map, answer.lookAt.x, answer.lookAt.y);
       expect(visibility[cell]).not.toBe("visible");
       expect(looked.has(cell)).toBe(false);
       looked.add(cell);

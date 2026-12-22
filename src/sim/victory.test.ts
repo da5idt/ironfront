@@ -38,7 +38,7 @@ describe("Victory", () => {
   });
 
   describe("when both Players lose their last Building in the same Tick", () => {
-    /** Each side's HQ is its only Building, one shot from destruction, with an enemy Rifleman beside it. */
+    /** Each Player's HQ is its only Building, one shot from destruction, with an enemy Rifleman beside it. */
     function mutualDestruction(): Match {
       const match = createMatch(openMap(20, 20), 1);
       const hqs = [buildingOf(match, 0, "hq"), buildingOf(match, 1, "hq")];

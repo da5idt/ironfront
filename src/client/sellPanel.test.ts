@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { type BuildingView, type TrainingView, TRAINS } from "../sim";
+import { type BuildingView, SELL, type TrainingView, TRAINS } from "../sim";
 import { buildButtons } from "./buildPanel";
 import { computeLayout, TRAIN_MENU_SLOTS } from "./layout";
-import { sellButton, sellKeyCommand, sellTarget, type SellView } from "./sellPanel";
+import { KEY_HELP } from "./help";
+import { SELL_HINTS, sellButton, sellKeyCommand, sellTarget, type SellView } from "./sellPanel";
 import { trainButtons } from "./trainPanel";
 
 const AREA = { x: 0, y: 230, width: 220, height: 500 };
@@ -96,5 +97,15 @@ describe("the Sell button", () => {
         expect(sell.y + sell.height, `${kind} at ${height}`).toBeLessThanOrEqual(l.soundStrip.y);
       }
     }
+  });
+});
+
+describe("what Sell is said to give back", () => {
+  it("is half the cost on the Sell button and on the Help screen, and a half is the share in the tuning file", () => {
+    // The words are written out, so they are held to the number here: change one and this says to change the other.
+    expect(SELL.refundShare).toBe(0.5);
+    expect(SELL_HINTS.join(" ")).toMatch(/\bhalf its cost\b/i);
+    const help = KEY_HELP.find((line) => line.codes.includes("Delete"))!;
+    expect(help.does).toMatch(/\bhalf its cost\b/i);
   });
 });

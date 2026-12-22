@@ -8,6 +8,7 @@ import {
   HQ_BUILDS,
   issueCommand,
   type LockedView,
+  needsParts,
   type ProductionView,
   type TrainingView,
   UNIT_STATS,
@@ -18,7 +19,8 @@ import { BUILD_BUTTON_HEIGHT, buildButtons, buttonLook, buttonState, panelClick,
 import { tabKinds } from "./buildTabs";
 import { reasonPlace } from "./buttonPainter";
 import { computeLayout, LEAST_BUTTON_HEIGHT } from "./layout";
-import { needsLines } from "./lockedLabel";
+import { lockedLook, needsLines } from "./lockedLabel";
+import { BUTTON_LOCKED } from "./palette";
 import { creditsShortPress, lockedPress, type SidePanelView, sidePanelPress } from "./sidePanel";
 import { trainButtons, trainButtonState, trainClick } from "./trainPanel";
 
@@ -42,12 +44,30 @@ function view(locked: LockedView, credits = PLENTY, production: ProductionView |
 
 describe("what a locked button reads", () => {
   it("names the Building it needs", () => {
-    expect(needsLines(["barracks"])).toEqual(["Needs Barracks"]);
-    expect(needsLines(["vehicleFactory"])).toEqual(["Needs Vehicle Factory"]);
+    expect(needsLines(["barracks"])).toEqual(["Needs a Barracks"]);
+    expect(needsLines(["vehicleFactory"])).toEqual(["Needs a Vehicle Factory"]);
   });
 
   it("names both when two are missing, on a line each", () => {
-    expect(needsLines(["refinery", "powerPlant"])).toEqual(["Needs Refinery", "and Power Plant"]);
+    expect(needsLines(["refinery", "powerPlant"])).toEqual(["Needs a Refinery", "and a Power Plant"]);
+  });
+
+  it("says it in the words a rejected Command gives as its reason, so the button and the Simulation cannot drift apart", () => {
+    for (const missing of [["barracks"], ["refinery", "powerPlant"]] as const) {
+      expect(needsLines(missing).join(" ").toLowerCase()).toBe(needsParts(missing).join(" ").toLowerCase());
+    }
+    const match = createMatch(openMap(30, 30), 1);
+    expect(issueCommand(match, 0, { type: "startBuilding", kind: "vehicleFactory" })).toEqual({
+      ok: false,
+      reason: needsParts(["powerPlant"]).join(" "),
+    });
+  });
+});
+
+describe("how a locked button is drawn, on either menu", () => {
+  it("reads what it needs, and keeps the frame every button has until it is the one just pressed", () => {
+    expect(lockedLook(["barracks"], false)).toEqual({ reason: ["Needs a Barracks"], edge: null });
+    expect(lockedLook(["barracks"], true)).toEqual({ reason: ["Needs a Barracks"], edge: { colour: BUTTON_LOCKED, thick: 2 } });
   });
 });
 
@@ -141,16 +161,16 @@ describe("pressing a locked side panel button", () => {
   const TAB = "defence";
   const TURRET = tabKinds(TAB).indexOf("turret");
 
-  it("by its key gives no Command and names the button and what it needs", () => {
+  it("by its key gives no Command and names the button", () => {
     expect(sidePanelPress(panel(OPENING), null, TAB, AREA, { index: TURRET }, "left")).toBeNull();
-    expect(lockedPress(panel(OPENING), null, TAB, AREA, { index: TURRET }, "left")).toEqual({ kind: "turret", needs: ["barracks"] });
+    expect(lockedPress(panel(OPENING), null, TAB, AREA, { index: TURRET }, "left")).toBe("turret");
   });
 
   it("by a click does the same", () => {
     const rect = buildButtons(AREA, TAB)[TURRET]!.rect;
     const point = { point: { x: rect.x + 3, y: rect.y + 3 } };
     expect(sidePanelPress(panel(OPENING), null, TAB, AREA, point, "left")).toBeNull();
-    expect(lockedPress(panel(OPENING), null, TAB, AREA, point, "left")).toEqual({ kind: "turret", needs: ["barracks"] });
+    expect(lockedPress(panel(OPENING), null, TAB, AREA, point, "left")).toBe("turret");
   });
 
   it("is no 'not enough Credits' moment, even with no Credits: Credits are not what is missing", () => {
@@ -167,7 +187,7 @@ describe("pressing a locked side panel button", () => {
   it("works the same on a train menu: the Rocket Gunner's key at a Barracks trains nothing and names the Vehicle Factory", () => {
     const gunner = trainButtons(AREA, "barracks").findIndex((b) => b.kind === "rocketGunner");
     expect(sidePanelPress(panel(OPENING), 2, TAB, AREA, { index: gunner }, "left")).toBeNull();
-    expect(lockedPress(panel(OPENING), 2, TAB, AREA, { index: gunner }, "left")).toEqual({ kind: "rocketGunner", needs: ["vehicleFactory"] });
+    expect(lockedPress(panel(OPENING), 2, TAB, AREA, { index: gunner }, "left")).toBe("rocketGunner");
     expect(creditsShortPress(panel(OPENING, 0), 2, TAB, AREA, { index: gunner }, "left")).toBe(false);
     expect(sidePanelPress(panel(NOTHING), 2, TAB, AREA, { index: gunner }, "left")).toEqual({
       type: "command",
@@ -188,15 +208,15 @@ describe("locked buttons against a real Match", () => {
       if (action?.type === "command") expect(issueCommand(match, 0, action.command)).toEqual({ ok: true });
       return action;
     };
-    const factory = tabKinds("base").indexOf("vehicleFactory");
-    expect(press(null, factory)).toBeNull();
+    const vehicleFactory = tabKinds("base").indexOf("vehicleFactory");
+    expect(press(null, vehicleFactory)).toBeNull();
     expect(press(barracks().id, 1)).toBeNull();
     expect(getPlayerView(match, 0).credits).toBe(PLENTY);
     expect(getPlayerView(match, 0).production).toBeNull();
     expect(barracks().training!.queue).toEqual([]);
 
     addTestBuilding(match, 0, "powerPlant", { x: 14, y: 0 });
-    expect(press(null, factory)).not.toBeNull();
+    expect(press(null, vehicleFactory)).not.toBeNull();
     expect(getPlayerView(match, 0).credits).toBe(PLENTY - BUILDING_STATS.vehicleFactory.cost);
     addTestBuilding(match, 0, "vehicleFactory", { x: 18, y: 0 });
     expect(press(barracks().id, 1)).not.toBeNull();

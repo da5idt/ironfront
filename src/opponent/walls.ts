@@ -25,11 +25,11 @@ export function drawsFire(b: BuildingView): boolean {
   return buildingTraits(b.kind).drawsFire;
 }
 
-/** The other Player's Building with that id the Player knows of, if it is one a wave is never sent at. */
+/** The other Player's Building with that id the Player knows of, if it is one Units never fire at by themselves: it stands in a wave's way until an attack Command is given on it. */
 export function enemyWall(view: PlayerView, id: number | null): BuildingView | null {
   if (id === null) return null;
   const b = view.buildings.find((o) => o.id === id);
-  return b && b.owner !== view.playerId && !buildingTraits(b.kind).countsForVictory ? b : null;
+  return b && b.owner !== view.playerId && !drawsFire(b) ? b : null;
 }
 
 /** How far the Player trusts a way: over every Cell it has explored, or only over those it sees now. */
@@ -70,22 +70,26 @@ export function inTheWay(
   trusted: WayTrusted,
   looked: ReadonlySet<number>,
 ): InTheWay | null {
-  const walls = view.buildings.filter((b) => b.owner !== view.playerId && !buildingTraits(b.kind).countsForVictory);
+  const walls = view.buildings.filter((b) => b.owner !== view.playerId && !drawsFire(b));
   // With no Wall known and the way remembered still trusted, there is nothing to work out.
   if (walls.length === 0 && trusted === "remembered") return null;
   const { width, height, terrain, visibility } = view.map;
+  const index = (x: number, y: number): number => cellIndexIn(view.map, x, y);
   /** What stands on each Cell: nothing, the goal, a Wall of the other Player, or any other Building. */
   const on = new Map<number, BuildingView>();
   for (const b of view.buildings) {
-    for (let y = b.y; y < b.y + b.height; y++) for (let x = b.x; x < b.x + b.width; x++) on.set(y * width + x, b);
+    for (let y = b.y; y < b.y + b.height; y++) for (let x = b.x; x < b.x + b.width; x++) on.set(index(x, y), b);
   }
   const start: CellPos = { x: Math.floor(from.x), y: Math.floor(from.y) };
   // A route to a Cell of the goal's own footprint ends beside it, whichever side is open.
   const end: CellPos = { x: goal.x, y: goal.y };
-  const ground = (x: number, y: number): boolean => isPassableTerrain(terrain[cellIndexIn(view.map, x, y)]!);
-  const arrives = (path: readonly CellPos[] | null): boolean => on.get(cellOf(path?.at(-1), width)) === goal;
+  const ground = (x: number, y: number): boolean => isPassableTerrain(terrain[index(x, y)]!);
+  const arrives = (path: readonly CellPos[] | null): boolean => {
+    const last = path?.at(-1);
+    return last !== undefined && on.get(index(last.x, last.y)) === goal;
+  };
   const seen = (x: number, y: number): boolean => {
-    const v = visibility[y * width + x];
+    const v = visibility[index(x, y)];
     return trusted === "inSight" ? v === "visible" : v !== "unexplored";
   };
 
@@ -94,7 +98,7 @@ export function inTheWay(
       width,
       height,
       walkable: (x, y) => {
-        const b = on.get(y * width + x);
+        const b = on.get(index(x, y));
         return ground(x, y) && (b === undefined || b === goal) && seen(x, y);
       },
       cost: () => 1,
@@ -110,10 +114,10 @@ export function inTheWay(
       width,
       height,
       walkable: (x, y) => {
-        const b = on.get(y * width + x);
+        const b = on.get(index(x, y));
         return ground(x, y) && (b === undefined || b === goal || isWall(b));
       },
-      cost: (x, y) => (isWall(on.get(y * width + x)) ? OPPONENT.wallSteps : 1),
+      cost: (x, y) => (isWall(on.get(index(x, y))) ? OPPONENT.wallSteps : 1),
     },
     start,
     end,
@@ -121,23 +125,19 @@ export function inTheWay(
   if (!through || !arrives(through)) return null;
   let before = start;
   for (const c of through) {
-    const b = on.get(c.y * width + c.x);
+    const b = on.get(index(c.x, c.y));
     if (isWall(b)) return { wall: b! };
     // The search above steps slantwise between two Walls as if both were open. The Simulation lets no Unit
     // cut a corner so: with neither Cell beside the step open, one of the two Walls is in the way as well.
-    const corners = [on.get(before.y * width + c.x), on.get(c.y * width + before.x)];
+    const corners = [on.get(index(c.x, before.y)), on.get(index(before.x, c.y))];
     const corner = corners.find(isWall);
     if (c.x !== before.x && c.y !== before.y && corner && corners.every((o) => o !== undefined)) return { wall: corner };
     before = c;
   }
   if (trusted === "remembered") return null;
   const lookAt = through.find((c) => {
-    const i = cellIndexIn(view.map, c.x, c.y);
+    const i = index(c.x, c.y);
     return visibility[i] !== "visible" && !looked.has(i);
   });
   return lookAt ? { lookAt } : null;
-}
-
-function cellOf(c: CellPos | undefined, width: number): number {
-  return c ? c.y * width + c.x : -1;
 }

@@ -10,6 +10,7 @@ import {
 } from "../sim";
 import { testMap } from "../sim/testing/maps";
 import { addTestBuilding, addTestUnit, removeTestBuilding, setTestCredits } from "../sim/testing/setup";
+import { footprintsOverlap } from "./buildSite";
 import { createOpponent } from "./opponent";
 import { base, type Given, play, PLENTY } from "./testing/stage";
 
@@ -41,8 +42,8 @@ function stagedBesideFog(): Match {
 const placements = (given: readonly Given[]): CellPos[] =>
   given.flatMap((g) => (g.command.type === "placeBuilding" ? [g.command.at] : []));
 const refineries = (match: Match) => getPlayerView(match, 0).buildings.filter((b) => b.owner === 0 && b.kind === "refinery");
-const overlapsSite = (at: CellPos) =>
-  at.x < SITE.x + REFINERY.width && at.x + REFINERY.width > SITE.x && at.y < SITE.y + REFINERY.height && at.y + REFINERY.height > SITE.y;
+const refineryAt = (at: CellPos) => ({ ...at, width: REFINERY.width, height: REFINERY.height });
+const overlapsSite = (at: CellPos) => footprintsOverlap(refineryAt(at), refineryAt(SITE));
 /** Ticks for the HQ to build a Refinery three times over, with the thinks between. */
 const THREE_REFINERIES = 3 * REFINERY.buildTicks + 100;
 const isStartOfRefinery = (c: Command) => c.type === "startBuilding" && c.kind === "refinery";
@@ -55,7 +56,7 @@ describe("Computer Opponent and a placement blocked by a Building it has not see
     expect(refineries(match).map((b) => ({ x: b.x, y: b.y }))).toContainEqual(SITE);
   });
 
-  it("builds the Refinery again and puts it clear of the spot that failed", () => {
+  it("builds the Refinery again and puts it clear of the spot where it was blocked", () => {
     const match = stagedBesideFog();
     // Never seen: the Cell was seen empty, and the Wall went up out of sight.
     addTestBuilding(match, 1, "wall", HIDDEN);
@@ -76,7 +77,7 @@ describe("Computer Opponent and a placement blocked by a Building it has not see
     expect(placements(later)).toHaveLength(1);
     expect(overlapsSite(placements(later)[0]!)).toBe(false);
     expect(refineries(match)).toHaveLength(2);
-    // It chose the new spot without having seen the Wall: only its own failed try kept it off the old one.
+    // It chose the new spot without having seen the Wall: only its own blocked placement kept it off the old one.
     expect(knewOfTheWall).toBe(false);
   });
 

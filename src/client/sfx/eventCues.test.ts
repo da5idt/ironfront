@@ -111,7 +111,7 @@ describe("the alert a presentation event raises", () => {
     expect(alertForEvent(building(0), 1)).toBeNull();
   });
 
-  it("tells the person that power is running short, with the words alone and no effect on top", () => {
+  it("tells the person that they are short of power, with the words alone and no effect on top", () => {
     expect(alertForEvent({ kind: "powerShort" }, 0)).toEqual({ kind: "powerShort" });
     expect(soundsForEvent({ kind: "powerShort" })).toEqual([]);
   });

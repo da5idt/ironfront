@@ -57,7 +57,7 @@ describe("alert wording", () => {
       "Your buildings are taking fire",
       "A unit has fallen",
       "A building was destroyed",
-      "Power is running short",
+      "You are short of power",
       "Victory",
       "Defeat",
     ]);
@@ -89,7 +89,7 @@ describe("raising an alert", () => {
   });
 });
 
-describe("alert cooldowns", () => {
+describe("alert quiet times", () => {
   it("says Your buildings are taking fire at most once every 20 seconds", () => {
     // Spec #16: the under-attack alert at most once every 20 seconds.
     const said = (again: number) =>
@@ -107,11 +107,11 @@ describe("alert cooldowns", () => {
     },
   );
 
-  it("keeps one alert's cooldown from silencing another", () => {
+  it("keeps one alert's quiet time from silencing another", () => {
     expect(takeAll(raised(["unitFallen", 0], ["buildingLost", 0.1]), 0.1)).toEqual(["unitFallen", "buildingLost"]);
   });
 
-  it("does not let an alert refused inside its cooldown push the cooldown on", () => {
+  it("does not let an alert refused inside its quiet time push the quiet time on", () => {
     const { said } = play(
       ["raise", "buildingsUnderAttack", 0],
       ["take", 0],
@@ -132,7 +132,7 @@ describe("alert cooldowns", () => {
   });
 
   it("is not started by an alert that was dropped unsaid", () => {
-    // "A unit has fallen" went stale waiting and nobody heard it, so the next loss is said: its cooldown never began.
+    // "A unit has fallen" went stale waiting and nobody heard it, so the next loss is said: its quiet time never began.
     const { said } = play(["raise", "unitFallen", 0], ["take", 6], ["raise", "unitFallen", 7], ["take", 7]);
     expect(said).toEqual(["unitFallen"]);
   });

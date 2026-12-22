@@ -68,8 +68,8 @@ export interface BuildingView {
    */
   readonly remembered: boolean;
   /**
-   * Queue, progress and rally point of the Player's own Barracks or Vehicle
-   * Factory. Null for every other Building, so enemy queues never leak.
+   * Queue, progress and rally point of the Player's own Barracks or
+   * Vehicle Factory. Null for every other Building, so enemy queues never leak.
    */
   readonly training: TrainingView | null;
 }
@@ -139,7 +139,7 @@ export interface PlayerView {
    * This Player's own placements that were blocked during the last Tick, by a
    * Command just before it: the view allowed the spot, and a Building this
    * Player could not see stood on it, so the Building did not appear and its
-   * cost came back. It tells that the try failed and where the Player made
+   * cost came back. It tells that the placement was blocked and where the Player made
    * it, and nothing else: the view shows no more of that ground than before.
    * The other Player's are never listed.
    */
@@ -262,8 +262,10 @@ export function buildPlayerView(m: MatchState, playerId: PlayerId): PlayerView {
   }
   for (const seen of fog.sightings.values()) {
     const live = m.buildings.get(seen.id);
-    if (live && isFootprintVisible(m, fog, live)) buildings.push(buildingView(live, false));
-    else buildings.push(buildingView(seen, true));
+    if (!isFootprintVisible(m, fog, seen)) buildings.push(buildingView(seen, true));
+    else if (live) buildings.push(buildingView(live, false));
+    // Else it went in the Player's sight since the last Tick, which only a Sell Command does: the Player saw it
+    // go, and the next Tick drops the sighting.
   }
   return {
     tick: m.tick,

@@ -1,5 +1,5 @@
 import { anchorsPlacement, BUILDING_STATS, laidInLines, placementGap } from "./tuning";
-import type { BuildingKind, CellPos, Terrain } from "./types";
+import type { BuildingKind, CellPos, Footprint, Terrain } from "./types";
 import { cellIndexIn, isPassableTerrain } from "./types";
 import type { PlayerView } from "./view";
 
@@ -8,13 +8,6 @@ import type { PlayerView } from "./view";
 // and the Computer Opponent all ask it of a PlayerView, so the Command's
 // answer is the one the Player could have worked out. What the view cannot
 // show is met only when the Building would appear (building.ts).
-
-interface Footprint {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
 
 /** What the placement rule needs to know about the ground. */
 interface PlacementGround {
@@ -92,7 +85,7 @@ export function placementProblemIn(view: PlayerView, kind: BuildingKind, at: Cel
 // Computer Opponent all run the one rule on a PlayerView, so what is shown is
 // what the Command plans and charges.
 
-/** What becomes of one Cell of a line: a piece is placed there, or the line has stopped by then and why. */
+/** What becomes of one Cell of a line: a Wall is placed there, or the line has stopped by then and why. */
 export type LineCellState = "placed" | "blocked" | "unaffordable";
 
 export interface LineCell extends CellPos {
@@ -101,13 +94,13 @@ export interface LineCell extends CellPos {
 
 export interface LinePlan {
   /**
-   * Every Cell from the start to the end, in order. The line stops at the first Cell that cannot take a piece or
+   * Every Cell from the start to the end, in order. The line stops at the first Cell that cannot take a Wall or
    * cannot be paid for; that Cell and every one after it carry why it stopped, whatever they hold themselves.
    */
   readonly cells: readonly LineCell[];
-  /** How many pieces are placed: the Cells before the stop. */
+  /** How many Walls are placed: the Cells before the stop. */
   readonly placed: number;
-  /** Credits charged at placement: every piece but the first, which the HQ built and was paid for then. */
+  /** Credits charged at placement: every Wall but the first, which the HQ built and was paid for then. */
   readonly cost: number;
 }
 

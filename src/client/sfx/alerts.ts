@@ -27,7 +27,7 @@ export interface Alerts {
   banner(nowSeconds: number): string | null;
   /**
    * For a new Match: stops the alert being said and forgets everything about
-   * the old one (alerts waiting, the text on screen, cooldowns), so nothing
+   * the old one (alerts waiting, the text on screen, quiet times), so nothing
    * of it is said or held against the new Match's alerts.
    */
   reset(): void;
