@@ -115,6 +115,26 @@ export interface Sale {
   readonly tick: number;
 }
 
+/**
+ * A Building that did not appear where a place Command put it: its Player's
+ * view allowed the spot, and a Building that Player could not see stood on it.
+ * Kept until the next Tick is over so its Player can be told. It names what
+ * was to be placed and where, which that Player chose, and nothing of what
+ * was in the way.
+ */
+export interface BlockedPlacement {
+  readonly kind: BuildingKind;
+  /** The Player who placed it, and the only one shown this. */
+  readonly owner: PlayerId;
+  /** Top-left Cell of the footprint it was to stand on. */
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  /** The Tick it was blocked in. */
+  readonly tick: number;
+}
+
 export interface UnitState {
   readonly id: EntityId;
   readonly kind: UnitKind;
@@ -242,6 +262,8 @@ export interface MatchState {
    * every one is in exactly one Tick's views.
    */
   sales: Sale[];
+  /** Placements blocked since the last Tick began, by a Command given after it; kept and dropped as a sale is. */
+  blockedPlacements: BlockedPlacement[];
   /** Ids of the Units and Buildings that lost health during the last Tick; emptied every Tick. */
   readonly damaged: Set<EntityId>;
 }

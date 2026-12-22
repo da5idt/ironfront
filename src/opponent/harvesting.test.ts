@@ -16,7 +16,7 @@ import {
 } from "../sim";
 import { testMap } from "../sim/testing/maps";
 import { addTestBuilding, addTestUnit, setTestCredits, setTestOre, setTestUnitHp } from "../sim/testing/setup";
-import { buildCommands, trainCommands, type WaveNeeds } from "./economy";
+import { buildCommands, createPlacementMemory, type PlacementMemory, trainCommands, type WaveNeeds } from "./economy";
 import { chooseOre, type DangerMemory, GONE_RADIUS, harvestCommands, type PassedOver, rememberDanger } from "./harvesting";
 import { createOpponent, THINK_EVERY_TICKS } from "./opponent";
 
@@ -158,7 +158,7 @@ describe("the Opponent short of Harvesters", () => {
 
   it("keeps a Harvester's worth back from army and Turrets", () => {
     const view = shortOfHarvesters(1000);
-    expect(buildCommands(view, { count: 0 }, BEFORE_FIRST_WAVE)).toEqual([]);
+    expect(buildCommands(view, createPlacementMemory(), BEFORE_FIRST_WAVE)).toEqual([]);
     expect(trainCommands(view, BEFORE_FIRST_WAVE).map((c) => c.type === "train" && c.kind)).toEqual(["harvester"]);
   });
 
@@ -192,7 +192,7 @@ describe("the Opponent's HQ with nowhere to place a finished Building", () => {
     production: { kind: "vehicleFactory", progress: 1, ready: true },
   });
   /** Thinks until the HQ cancels, returning how many it took. */
-  const thinksUntilCancel = (view: PlayerView, failures: { count: number }): number => {
+  const thinksUntilCancel = (view: PlayerView, failures: PlacementMemory): number => {
     for (let n = 1; n <= 100; n++) {
       if (buildCommands(view, failures, BEFORE_FIRST_WAVE).some((c) => c.type === "cancelBuilding")) return n;
     }
@@ -200,7 +200,7 @@ describe("the Opponent's HQ with nowhere to place a finished Building", () => {
   };
 
   it("gives every finished Building the full number of tries, even after an earlier one was cancelled", () => {
-    const failures = { count: 0 };
+    const failures = createPlacementMemory();
     const first = thinksUntilCancel(readyFactory(), failures);
     expect(first).toBeGreaterThan(1);
     expect(first).toBeLessThan(Infinity);

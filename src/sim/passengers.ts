@@ -134,15 +134,6 @@ function note(m: MatchState, type: PassengerEvent["type"], u: UnitState): void {
   m.passengerEvents.push({ type, unitId: u.id, kind: u.kind, owner: u.owner, x: u.x, y: u.y, tick: m.tick });
 }
 
-/**
- * Per-Tick system, first of all: drops what the last Tick's views have shown.
- * What a Command did since that Tick is of this one and stays, which is why
- * the list is not simply emptied as the shots are.
- */
-export function forgetShownPassengerEvents(m: MatchState): void {
-  if (m.passengerEvents.length > 0) m.passengerEvents = m.passengerEvents.filter((e) => e.tick >= m.tick);
-}
-
 /** The walkable Cells touching the Troop Carrier's with no Unit in them, nearest to it first. */
 function freeCellsBeside(m: MatchState, carrier: UnitState): CellPos[] {
   const held = new Set<number>();

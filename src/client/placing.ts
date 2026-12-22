@@ -96,3 +96,20 @@ export function lineHint(preview: PlacingLinePreview): string {
   const why = line[placed]!.state === "unaffordable" ? "not enough Credits for the rest" : "the way is blocked";
   return `${placed} of ${line.length} Walls: ${price} (${why})`;
 }
+
+/** Said at the bottom of the Map view when a placement the view allowed was blocked by a Building the Player could not see. */
+export const BLOCKED_PLACEMENT_HINT = "Something is in the way";
+
+/** How long it stays up, in seconds of play: long enough to read after looking back from the side panel. */
+export const BLOCKED_PLACEMENT_HINT_SECONDS = 4;
+
+/**
+ * The Tick of a blocked placement in the view that the person has not been
+ * told of, or null. `toldTick` is the Tick of the last one told (null for
+ * none): the views of two Ticks list each, and it is said once.
+ */
+export function blockedPlacementNews(view: PlayerView, toldTick: number | null): number | null {
+  let newest: number | null = null;
+  for (const b of view.blockedPlacements) if (newest === null || b.tick > newest) newest = b.tick;
+  return newest !== null && (toldTick === null || newest > toldTick) ? newest : null;
+}

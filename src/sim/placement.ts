@@ -3,10 +3,11 @@ import type { BuildingKind, CellPos, Terrain } from "./types";
 import { cellIndexIn, isPassableTerrain } from "./types";
 import type { PlayerView } from "./view";
 
-// Where a Player may place a Building. One rule, two callers: the Simulation
-// checks it against the real Match, and the client preview and the Computer
-// Opponent check it against a PlayerView. Both describe the ground the same way
-// so the rule itself is written once.
+// Where a Player may place a Building. One rule, decided from that Player's
+// view and nothing else (Fog of War): the place Command, the client preview
+// and the Computer Opponent all ask it of a PlayerView, so the Command's
+// answer is the one the Player could have worked out. What the view cannot
+// show is met only when the Building would appear (building.ts).
 
 interface Footprint {
   readonly x: number;
@@ -15,8 +16,8 @@ interface Footprint {
   readonly height: number;
 }
 
-/** What the placement rule needs to know about the ground, from either side of the seam. */
-export interface PlacementGround {
+/** What the placement rule needs to know about the ground. */
+interface PlacementGround {
   readonly width: number;
   readonly height: number;
   /** Indexed by y * width + x. */
@@ -30,7 +31,7 @@ export interface PlacementGround {
 }
 
 /** Why a Building cannot go there, or null when it can. */
-export function placementProblem(ground: PlacementGround, kind: BuildingKind, at: CellPos): string | null {
+function placementProblem(ground: PlacementGround, kind: BuildingKind, at: CellPos): string | null {
   const { width, height } = BUILDING_STATS[kind];
   const spot = { x: at.x, y: at.y, width, height };
   for (let y = at.y; y < at.y + height; y++) {
@@ -75,18 +76,21 @@ function viewGround(view: PlayerView): PlacementGround {
 /**
  * Whether the Player whose view this is may place `kind` with its top-left
  * Cell at `at`, judged only from what that Player knows. Remembered enemy
- * Buildings count as in the way. The Simulation applies the same rule to the
- * real Match, so it can still refuse a spot where an unseen Building stands
- * (hidden enemy Units don't count there: they are nudged aside instead).
+ * Buildings count as in the way, standing or not. The place Command accepts
+ * exactly these spots.
  */
 export function canPlaceBuilding(view: PlayerView, kind: BuildingKind, at: CellPos): boolean {
-  return placementProblem(viewGround(view), kind, at) === null;
+  return placementProblemIn(view, kind, at) === null;
 }
 
-// Laying a line (the Wall). One rule, two callers again: the place Command
-// runs it on the real Match, and the client's preview and the Computer
-// Opponent run it on a PlayerView, so what is shown is what the Command does
-// with the same knowledge.
+/** Why the Player whose view this is cannot place `kind` there, or null when it can. */
+export function placementProblemIn(view: PlayerView, kind: BuildingKind, at: CellPos): string | null {
+  return placementProblem(viewGround(view), kind, at);
+}
+
+// Laying a line (the Wall). The place Command, the client's preview and the
+// Computer Opponent all run the one rule on a PlayerView, so what is shown is
+// what the Command plans and charges.
 
 /** What becomes of one Cell of a line: a piece is placed there, or the line has stopped by then and why. */
 export type LineCellState = "placed" | "blocked" | "unaffordable";
@@ -130,7 +134,7 @@ export function lineCells(from: CellPos, to: CellPos, most: number): CellPos[] {
  * What a line of `kind` from `from` to `to` comes to on that ground for a
  * Player holding `credits`. A kind not laid in lines has a line of one Cell.
  */
-export function linePlan(ground: PlacementGround, kind: BuildingKind, from: CellPos, to: CellPos, credits: number): LinePlan {
+function linePlan(ground: PlacementGround, kind: BuildingKind, from: CellPos, to: CellPos, credits: number): LinePlan {
   const each = BUILDING_STATS[kind].cost;
   let stopped: LineCellState | null = null;
   let placed = 0;
@@ -147,9 +151,9 @@ export function linePlan(ground: PlacementGround, kind: BuildingKind, from: Cell
 
 /**
  * The line as the Player whose view this is can know it: its own Credits and
- * only what it sees or remembers. The place Command runs the same rule on the
- * real Match, so it stops short of this plan only at a Building this Player
- * has not seen.
+ * only what it sees or remembers. The place Command lays and charges this
+ * plan; a Wall of it that meets a Building this Player has not seen is a
+ * blocked placement, and the Walls after it are placed all the same.
  */
 export function planBuildingLine(view: PlayerView, kind: BuildingKind, from: CellPos, to: CellPos): LinePlan {
   return linePlan(viewGround(view), kind, from, to, view.credits);

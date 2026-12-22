@@ -48,6 +48,9 @@ import {
   placedByDragging,
   type PlacingLinePreview,
   type PlacingOutcome,
+  BLOCKED_PLACEMENT_HINT,
+  BLOCKED_PLACEMENT_HINT_SECONDS,
+  blockedPlacementNews,
   placingLinePreview,
   placingLineRelease,
   placingMapClick,
@@ -373,17 +376,29 @@ function sell(command: Command): void {
   view = getPlayerView(match, HUMAN);
 }
 
+/** The last blocked placement the person was told of: the Tick it was blocked in, and until when (in seconds of play) the words stay up. */
+let blockedTold: { readonly tick: number; readonly until: number } | null = null;
+
+/** Tells the person, once, of a placement in the view that was blocked: the words at the bottom of the Map view and the refusal sound. */
+function tellBlockedPlacement(): void {
+  const tick = blockedPlacementNews(view, blockedTold?.tick ?? null);
+  if (tick === null) return;
+  blockedTold = { tick, until: playSeconds + BLOCKED_PLACEMENT_HINT_SECONDS };
+  sfx.play("cantBuild");
+}
+
 /** Acts on a click on the Map while placing. */
 function onPlacingOutcome(outcome: PlacingOutcome): void {
   switch (outcome.type) {
     case "place":
-      // The Simulation can still refuse a spot where an unseen Building stands; then placing carries on.
+      // The Simulation decides on the same view as the preview, so a refusal here is rare (the Match just ended, say).
       if (issueCommand(match, HUMAN, outcome.command).ok) {
         placing = null;
         view = getPlayerView(match, HUMAN);
         // Its sound comes with the presentation's "building placed" event on the next Tick, like every other Building's.
+        // Accepted is not placed: a Building the person could not see may have been in the way, and that is told at once.
+        tellBlockedPlacement();
       } else {
-        // The client thought the spot free; the person hears the same refusal as for a spot it knew was taken.
         sfx.play("cantBuild");
       }
       return;
@@ -596,6 +611,8 @@ function restart(): void {
   drag = null;
   moveMarker = null;
   placing = null;
+  // Ticks start again from 0 in the new Match, so a kept Tick would hide its first blocked placement.
+  blockedTold = null;
   attackMoveArmed = false;
   paused = false;
   helpOpen = false;
@@ -610,6 +627,7 @@ let peekPlayer: PlayerId | null = null;
 /** Takes the view of the Tick just run, moves the presentation on by it and plays what happened in it. */
 function showTick(): void {
   view = getPlayerView(match, HUMAN);
+  tellBlockedPlacement();
   const next = present(presentation, peekPlayer === null ? view : getPlayerView(match, peekPlayer));
   presentation = next.state;
   // Only what the view shows is in the events, so nothing under Fog of War is heard.
@@ -696,6 +714,7 @@ function frame(now: number): void {
   if (!placing) lineStart = null;
   const line = covered ? null : linePreview();
   const placingHint = line ? lineHint(line) : placing && placedByDragging(placing) ? LINE_PLACING_HINT : null;
+  const blockedHint = blockedTold && playSeconds < blockedTold.until ? BLOCKED_PLACEMENT_HINT : null;
 
   const cameraSeconds = Math.min(frameMs, MAX_CAMERA_FRAME_MS) / 1000;
   // The help screen hides the Map, so the camera stays put under it: a mouse resting at an edge would scroll it unseen.
@@ -718,7 +737,7 @@ function frame(now: number): void {
       drag && isDrag(drag.start, drag.now) ? { a: toMapView(layout, drag.start), b: toMapView(layout, drag.now) } : null,
     moveMarker: moveMarker ? { cell: moveMarker.cell, age: Math.max(0, markerAge), kind: moveMarker.kind } : null,
     // Not under a screen, where no click reaches the Map. What the next click does comes before the help key's name.
-    hint: covered ? null : attackMoveArmed ? ATTACK_MOVE_HINT : (placingHint ?? helpHint(playSeconds)),
+    hint: covered ? null : attackMoveArmed ? ATTACK_MOVE_HINT : (placingHint ?? blockedHint ?? helpHint(playSeconds)),
     placement: placementPreview(),
     placing,
     pressedLocked: lockedPressed && now - lockedPressed.at < LOCKED_PRESS_MS ? lockedPressed.kind : null,
