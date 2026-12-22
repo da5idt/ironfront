@@ -4,11 +4,10 @@ import { type BuildTabId, readyTab } from "./buildTabs";
 import { drawKeyBadgeAt, drawMenuButton, KEY_BADGE } from "./buttonPainter";
 import { TAB_KEY_LABEL } from "./keys";
 import type { Rect } from "./layout";
-import { needsLines } from "./lockedLabel";
+import { lockedLook } from "./lockedLabel";
 import {
   BUTTON_BG,
   BUTTON_EDGE,
-  BUTTON_LOCKED,
   BUTTON_PLACING_EDGE,
   BUTTON_PROGRESS,
   BUTTON_READY,
@@ -95,7 +94,7 @@ export function drawBuildPanel(
   for (const [index, { kind, rect }] of buildButtons(area, tab).entries()) {
     const look = buttonLook(view, kind, placing);
     const greyed = look === "locked" || look === "unaffordable" || look === "busy";
-    const pressed = look === "locked" && pressedLocked === kind;
+    const locked = look === "locked" ? lockedLook(view.locked.buildings[kind] ?? [], pressedLocked === kind) : null;
     const progress = view.production?.progress ?? 0;
     const stats = BUILDING_STATS[kind];
     // The frame says what the button is doing: ready to place, or being placed right now.
@@ -113,11 +112,11 @@ export function drawBuildPanel(
       builtShare: look === "building" ? progress : null,
       corner: null,
       hints: look === "locked" ? [] : HINTS[look],
-      ...(look === "locked" ? { reason: needsLines(view.locked.buildings[kind] ?? []) } : {}),
+      ...(locked ? { reason: locked.reason } : {}),
       bar: look === "building" || marked ? { share: progress, colour: look === "building" ? BUTTON_PROGRESS : BUTTON_READY } : null,
-      edge: {
-        colour: pressed ? BUTTON_LOCKED : look === "placing" ? BUTTON_PLACING_EDGE : look === "ready" ? BUTTON_READY_EDGE : BUTTON_EDGE,
-        thick: marked || pressed ? 2 : 1,
+      edge: locked?.edge ?? {
+        colour: look === "placing" ? BUTTON_PLACING_EDGE : look === "ready" ? BUTTON_READY_EDGE : BUTTON_EDGE,
+        thick: marked ? 2 : 1,
       },
     });
   }

@@ -7,7 +7,7 @@ import { claimedCells, driveStart, freeCellNear, freeCellsNear, groupMoveGoals, 
 import type { BuildingState, MatchState, UnitState } from "./state";
 import { cellIndex, isUnit, ownUnits, removeBuilding } from "./state";
 import { BUILDING_STATS, buildingTraits, isArmed, MOVEMENT, UNIT_STATS, type WeaponStats } from "./tuning";
-import type { CellPos, EntityId, PlayerId, TendTargetClass, Vec } from "./types";
+import type { CellPos, EntityId, PlayerId, TargetClass, Vec } from "./types";
 
 // Units shooting at Units and Buildings. Rules:
 // - Nobody shoots at what its Player cannot see: an attack Command needs a
@@ -144,17 +144,17 @@ export const handleAttack: CommandHandler<"attack"> = (m, player, command): Comm
 };
 
 /** Which class a Unit or Building is as a target: a weapon's damage multiplier and a Tend's rate both go by it. */
-export function targetClass(t: Target): TendTargetClass {
+export function targetClass(t: Target): TargetClass {
   return isUnit(t) ? UNIT_STATS[t.kind].class : "building";
 }
 
 /** A Unit or Turret firing from `from` with its weapon, if reloaded. */
-function fire(m: MatchState, shooter: { cooldown: number }, from: Vec, weapon: WeaponStats, t: Target): void {
-  if (shooter.cooldown > 0) return;
+function fire(m: MatchState, shooter: { reloadLeft: number }, from: Vec, weapon: WeaponStats, t: Target): void {
+  if (shooter.reloadLeft > 0) return;
   const p = aimPoint(t, from);
   t.hp -= weapon.damage * weapon.against[targetClass(t)];
   m.damaged.add(t.id);
-  shooter.cooldown = weapon.reloadTicks;
+  shooter.reloadLeft = weapon.reloadTicks;
   m.shots.push({ fromX: from.x, fromY: from.y, toX: p.x, toY: p.y, tick: m.tick });
 }
 
@@ -297,12 +297,12 @@ export function fight(m: MatchState): void {
   m.shots = [];
   m.damaged.clear();
   for (const u of m.units.values()) {
-    if (u.cooldown > 0) u.cooldown--;
+    if (u.reloadLeft > 0) u.reloadLeft--;
   }
   // A Turret of a Player short of power reloads by less than a Tick each Tick. Units reload as ever.
   const work = workShares(m);
   for (const b of m.buildings.values()) {
-    if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - work[b.owner]);
+    if (b.reloadLeft > 0) b.reloadLeft = Math.max(0, b.reloadLeft - work[b.owner]);
   }
   for (const u of m.units.values()) {
     if (!canFight(u)) continue;

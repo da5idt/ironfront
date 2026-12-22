@@ -9,7 +9,7 @@ import { findBuildSite } from "./buildSite";
 describe("build site search", () => {
   it("picks a placeable spot as close as it can to where it is asked for", () => {
     const view = getPlayerView(createMatch(openMap(30, 30), 1), 0);
-    const at = findBuildSite(view, "barracks", { x: 2, y: 8 });
+    const at = findBuildSite(view, "barracks", { x: 2, y: 8 }, []);
     expect(at).not.toBeNull();
     expect(canPlaceBuilding(view, "barracks", at!)).toBe(true);
     // Rows 7 and below are more than three Cells from the HQ (rows 0..2), so the
@@ -20,7 +20,7 @@ describe("build site search", () => {
 
   it("keeps a Cell of space round its other Buildings so Units can walk between them", () => {
     const view = getPlayerView(createMatch(openMap(30, 30), 1), 0);
-    const at = findBuildSite(view, "turret", { x: 3, y: 1 })!;
+    const at = findBuildSite(view, "turret", { x: 3, y: 1 }, [])!;
     expect(at).not.toBeNull();
     for (const b of view.buildings) {
       const gapX = Math.max(b.x - (at.x + 1), at.x - (b.x + b.width));
@@ -35,7 +35,7 @@ describe("build site search", () => {
       y >= 3 && y <= 12 ? "...." + "*".repeat(9) + ".".repeat(17) : ".".repeat(30),
     );
     const view = getPlayerView(createMatch(testMap(rows), 1), 0);
-    const at = findBuildSite(view, "barracks", { x: 8, y: 6 })!;
+    const at = findBuildSite(view, "barracks", { x: 8, y: 6 }, [])!;
     expect(at).not.toBeNull();
     const { width, height } = BUILDING_STATS.barracks;
     for (let y = at.y; y < at.y + height; y++) {
@@ -51,6 +51,6 @@ describe("build site search", () => {
       return "~".repeat(30);
     });
     const view = getPlayerView(createMatch(testMap(rows), 1), 0);
-    expect(findBuildSite(view, "vehicleFactory", { x: 2, y: 2 })).toBeNull();
+    expect(findBuildSite(view, "vehicleFactory", { x: 2, y: 2 }, [])).toBeNull();
   });
 });

@@ -1,9 +1,9 @@
 import { BUILDING_STATS, type BuildingView, saleValue } from "../sim";
 import { BUTTON_MARGIN, BUTTONS_HEADER } from "./buildPanel";
-import { KEY_BADGE, menuButtonParts } from "./buttonPainter";
+import { drawKeyBadgeAt, menuButtonParts } from "./buttonPainter";
 import type { Rect } from "./layout";
-import { BUTTON_BG, BUTTON_COST, BUTTON_EDGE, BUTTON_KEY_BG, HUD_TEXT } from "./palette";
-import { sellButton } from "./sellPanel";
+import { BUTTON_BG, BUTTON_COST, BUTTON_EDGE, HUD_TEXT } from "./palette";
+import { SELL_HINTS, sellButton } from "./sellPanel";
 
 // Draws the selected Building's Sell button from the same pure function
 // main.ts hit-tests with. It has no picture: the Building it sells is the one
@@ -43,12 +43,7 @@ export function drawSellButton(ctx: CanvasRenderingContext2D, building: Building
   ctx.textAlign = "left";
   ctx.fillText(`Sell ${BUILDING_STATS[building.kind].name}`, textX, rect.y + parts.nameY, textW);
   if (parts.keyY !== null && parts.costY !== null) {
-    ctx.fillStyle = BUTTON_KEY_BG;
-    ctx.fillRect(textX, rect.y + parts.keyY, SELL_BADGE_WIDTH, KEY_BADGE);
-    ctx.fillStyle = HUD_TEXT;
-    ctx.font = "bold 11px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(SELL_KEY_LABEL, textX + SELL_BADGE_WIDTH / 2, rect.y + parts.keyY + KEY_BADGE / 2 + 1);
+    drawKeyBadgeAt(ctx, SELL_KEY_LABEL, textX, rect.y + parts.keyY, SELL_BADGE_WIDTH);
     // What comes back, in the colour a cost is written in, with a plus: this button pays.
     ctx.fillStyle = BUTTON_COST;
     ctx.font = "bold 13px system-ui, sans-serif";
@@ -58,9 +53,8 @@ export function drawSellButton(ctx: CanvasRenderingContext2D, building: Building
   ctx.fillStyle = HUD_TEXT;
   ctx.font = "11px system-ui, sans-serif";
   ctx.textAlign = "left";
-  const hints = ["Half its cost back.", "Gone at once."];
   const lines = parts.hintYs.length;
-  const shown = lines === 1 ? [hints.join(" ")] : hints.slice(0, lines);
+  const shown = lines === 1 ? [SELL_HINTS.join(" ")] : SELL_HINTS.slice(0, lines);
   for (const [line, text] of shown.entries()) ctx.fillText(text, textX, rect.y + parts.hintYs[line]!, textW);
   ctx.fillStyle = BUTTON_EDGE;
   ctx.fillRect(rect.x, rect.y, rect.width, 1);

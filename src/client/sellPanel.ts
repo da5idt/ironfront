@@ -7,6 +7,9 @@ import { type Rect, TRAIN_MENU_SLOTS } from "./layout";
 // trainPanel.ts, so main.ts hit-tests and the painter draws from the same
 // functions.
 
+/** What the Sell button says under its name, a line each where there is room. The first is held to `SELL.refundShare` by a test. */
+export const SELL_HINTS: readonly string[] = ["Half its cost back.", "Gone at once."];
+
 /** What Sell reads from a PlayerView. */
 export type SellView = Pick<PlayerView, "playerId" | "buildings">;
 

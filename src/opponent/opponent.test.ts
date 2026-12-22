@@ -10,32 +10,17 @@ import {
   type Match,
   type MatchStatus,
   OPPONENT,
-  type PlayerId,
   TICKS_PER_SECOND,
 } from "../sim";
 import { openMap, testMap } from "../sim/testing/maps";
 import { addTestBuilding, addTestUnit, setTestBuildingHp, setTestOre } from "../sim/testing/setup";
-import { createOpponent, type Opponent, THINK_EVERY_TICKS } from "./opponent";
+import { createOpponent, type Opponent } from "./opponent";
+import { MINUTES, type OpponentPlaying, playOpponents, riverfordWithTwoOpponents } from "./testing/stage";
 
-interface Seat {
-  readonly player: PlayerId;
-  readonly opponent: Opponent;
+/** Plays the Opponents, watching only the Ticks go by. */
+function play(match: Match, opponents: readonly OpponentPlaying[], ticks: number, afterTick?: (tick: number) => void): void {
+  playOpponents(match, opponents, ticks, { afterTick });
 }
-
-/** Runs the Match the way the client does: each Opponent thinks on its cadence and its Commands are issued. */
-function play(match: Match, seats: readonly Seat[], ticks: number, onTick?: (tick: number) => void): void {
-  for (let t = 0; t < ticks && getMatchStatus(match).state === "running"; t++) {
-    if (t % THINK_EVERY_TICKS === 0) {
-      for (const { player, opponent } of seats) {
-        for (const command of opponent.think(getPlayerView(match, player))) issueCommand(match, player, command);
-      }
-    }
-    advanceTick(match);
-    onTick?.(t);
-  }
-}
-
-const MINUTES = 60 * TICKS_PER_SECOND;
 
 describe("Computer Opponent on Riverford against a passive Player", () => {
   it("builds a Barracks, trains Units and destroys every one of the passive Player's Buildings", () => {
@@ -141,15 +126,11 @@ describe("Computer Opponent harvesting under Fog of War", () => {
 
     const opponent = createOpponent(0, 1);
     const results: boolean[] = [];
-    for (let t = 0; t < 60 * TICKS_PER_SECOND; t++) {
-      if (t % THINK_EVERY_TICKS === 0) {
-        for (const command of opponent.think(getPlayerView(match, 0))) {
-          const result = issueCommand(match, 0, command);
-          if (command.type === "harvest") results.push(result.ok);
-        }
-      }
-      advanceTick(match);
-    }
+    playOpponents(match, [{ player: 0, opponent }], 60 * TICKS_PER_SECOND, {
+      onCommand: (_player, _view, command, result) => {
+        if (command.type === "harvest") results.push(result.ok);
+      },
+    });
     expect(results.length).toBeGreaterThan(0);
     expect(results.every((ok) => ok)).toBe(true);
   });
@@ -243,16 +224,9 @@ describe("Computer Opponent attack waves", () => {
 });
 
 describe("Computer Opponent against itself on Riverford", () => {
-  it("one side wins within thirty minutes; neither economy starves into a stalemate", () => {
-    const match = createMatch(RIVERFORD, 3);
-    play(
-      match,
-      [
-        { player: 0, opponent: createOpponent(0, 11) },
-        { player: 1, opponent: createOpponent(1, 12) },
-      ],
-      30 * MINUTES,
-    );
+  it("one Player wins within thirty minutes; neither economy starves into a stalemate", () => {
+    const { match, opponents } = riverfordWithTwoOpponents();
+    play(match, opponents, 30 * MINUTES);
     expect(getMatchStatus(match).state).toBe("victory");
   }, 60_000);
 });
@@ -260,15 +234,8 @@ describe("Computer Opponent against itself on Riverford", () => {
 describe("Computer Opponent determinism", () => {
   it("plays the same Match twice from the same seeds", () => {
     const run = () => {
-      const match = createMatch(RIVERFORD, 3);
-      play(
-        match,
-        [
-          { player: 0, opponent: createOpponent(0, 11) },
-          { player: 1, opponent: createOpponent(1, 12) },
-        ],
-        4 * MINUTES,
-      );
+      const { match, opponents } = riverfordWithTwoOpponents();
+      play(match, opponents, 4 * MINUTES);
       return [getPlayerView(match, 0), getPlayerView(match, 1)];
     };
     expect(run()).toEqual(run());

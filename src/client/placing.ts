@@ -3,7 +3,6 @@ import {
   canPlaceBuilding,
   type CellPos,
   type Command,
-  laidInLines,
   type LineCell,
   planBuildingLine,
   type PlayerView,
@@ -60,19 +59,15 @@ export function placingMapClick(
 export interface PlacingLinePreview extends PlacingPreview {
   /** Each Cell from where the button went down to the Cell under the mouse, with what becomes of it. */
   readonly line: readonly LineCell[];
-  /** How many pieces the line places. */
+  /** How many Walls the line places. */
   readonly placed: number;
-  /** Credits the line costs beyond the first piece, which is paid for already. */
+  /** Credits the line costs beyond the first Wall, which is paid for already. */
   readonly cost: number;
 }
 
 /** Said at the bottom of the Map view while a Building laid in lines is on the cursor and no button is held. */
 export const LINE_PLACING_HINT = "Click to place one Wall, or drag to lay a line";
 
-/** True for a Building placed by holding the mouse button down along a line, not by one click. */
-export function placedByDragging(kind: BuildingKind): boolean {
-  return laidInLines(kind);
-}
 
 /** The line from the Cell where the button went down to the Cell under the mouse, as the Command would lay it. */
 export function placingLinePreview(view: PlayerView, kind: BuildingKind, from: CellPos, cell: CellPos): PlacingLinePreview {

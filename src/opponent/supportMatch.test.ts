@@ -1,26 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { RIVERFORD } from "../game/maps/riverford";
-import {
-  advanceTick,
-  createMatch,
-  getMatchStatus,
-  getPlayerView,
-  isTroopCarrier,
-  issueCommand,
-  OPPONENT,
-  type PlayerId,
-  TICKS_PER_SECOND,
-  type UnitKind,
-} from "../sim";
+import { isTroopCarrier, OPPONENT, type PlayerId, type UnitKind, type UnitView } from "../sim";
 import { BUILD_ORDER } from "./economy";
-import { createOpponent, THINK_EVERY_TICKS } from "./opponent";
+import { THINK_EVERY_TICKS } from "./opponent";
+import { MINUTES, playOpponents, riverfordWithTwoOpponents } from "./testing/stage";
 
 // What two Computer Opponents do with their support Units and their Troop
 // Carrier over the first ten minutes of a whole Match, and what that costs
 // their attack waves. Everything is read from each Player's own view and from
 // the Commands its Opponent gave.
-
-const MINUTES = 60 * TICKS_PER_SECOND;
 
 interface WaveSeen {
   /** The Tick of its first Command. */
@@ -48,54 +35,47 @@ const SETTING_OFF = OPPONENT.boardTicks + 2 * THINK_EVERY_TICKS;
 
 /** Opponent against Opponent on Riverford, the seeds the other whole-Match tests use. */
 function playAndWatch(ticks: number): Record<PlayerId, Seen> {
-  const match = createMatch(RIVERFORD, 3);
-  const seats = [
-    { player: 0 as const, opponent: createOpponent(0, 11) },
-    { player: 1 as const, opponent: createOpponent(1, 12) },
-  ];
+  const { match, opponents } = riverfordWithTwoOpponents();
   const seen: Record<PlayerId, Seen> = {
     0: { buildOrderStood: null, first: {}, waves: [], firstSupportSpend: null, armyAtFirstWave: null },
     1: { buildOrderStood: null, first: {}, waves: [], firstSupportSpend: null, armyAtFirstWave: null },
   };
-  for (let t = 0; t < ticks && getMatchStatus(match).state === "running"; t++) {
-    if (t % THINK_EVERY_TICKS === 0) {
-      for (const { player, opponent } of seats) {
-        const s = seen[player];
-        const view = getPlayerView(match, player);
-        const own = view.units.filter((u) => u.owner === player);
-        const standing = (kind: string) => view.buildings.filter((b) => b.owner === player && b.kind === kind).length;
-        if (s.buildOrderStood === null && BUILD_ORDER.every(([kind, total]) => standing(kind) >= total)) {
-          s.buildOrderStood = view.tick;
-        }
-        for (const u of own) s.first[u.kind] ??= view.tick;
-        if (view.tick === OPPONENT.firstWaveTick) {
-          s.armyAtFirstWave = own.filter((u) => u.kind === "rifleman" || u.kind === "raider").length;
-        }
-        const inAWave = new Set(s.waves.flatMap((w) => [...w.unitIds]));
-        for (const command of opponent.think(view)) {
-          expect(issueCommand(match, player, command), JSON.stringify(command)).toEqual({ ok: true });
-          const onSupport =
-            (command.type === "startBuilding" && command.kind === "hospital") ||
-            (command.type === "train" && SUPPORT_KINDS.includes(command.kind));
-          if (onSupport) s.firstSupportSpend ??= view.tick;
-          // Only a wave's Units are told to Board or given an Attack-move, and a Unit's first is its wave
-          // setting off. The Troop Carrier is led with the wave but is not one of its fighters.
-          if (command.type !== "board" && command.type !== "attackMove") continue;
-          const fresh = command.unitIds.filter(
-            (id) => !inAWave.has(id) && !own.some((u) => u.id === id && isTroopCarrier(u.kind)),
-          );
-          if (fresh.length === 0) continue;
-          let wave = s.waves.at(-1);
-          if (!wave || view.tick - wave.tick > SETTING_OFF) {
-            wave = { tick: view.tick, unitIds: new Set() };
-            s.waves.push(wave);
-          }
-          for (const id of fresh) wave.unitIds.add(id);
-        }
+  let own: UnitView[] = [];
+  let inAWave = new Set<number>();
+  playOpponents(match, opponents, ticks, {
+    beforeThink: (player, view) => {
+      const s = seen[player];
+      own = view.units.filter((u) => u.owner === player);
+      const standing = (kind: string) => view.buildings.filter((b) => b.owner === player && b.kind === kind).length;
+      if (s.buildOrderStood === null && BUILD_ORDER.every(([kind, total]) => standing(kind) >= total)) {
+        s.buildOrderStood = view.tick;
       }
-    }
-    advanceTick(match);
-  }
+      for (const u of own) s.first[u.kind] ??= view.tick;
+      if (view.tick === OPPONENT.firstWaveTick) {
+        s.armyAtFirstWave = own.filter((u) => u.kind === "rifleman" || u.kind === "raider").length;
+      }
+      inAWave = new Set(s.waves.flatMap((w) => [...w.unitIds]));
+    },
+    onCommand: (player, view, command, result) => {
+      const s = seen[player];
+      expect(result, JSON.stringify(command)).toEqual({ ok: true });
+      const onSupport =
+        (command.type === "startBuilding" && command.kind === "hospital") ||
+        (command.type === "train" && SUPPORT_KINDS.includes(command.kind));
+      if (onSupport) s.firstSupportSpend ??= view.tick;
+      // Only a wave's Units are told to Board or given an Attack-move, and a Unit's first is its wave
+      // setting off. The Troop Carrier is led with the wave but is not one of its fighters.
+      if (command.type !== "board" && command.type !== "attackMove") return;
+      const fresh = command.unitIds.filter((id) => !inAWave.has(id) && !own.some((u) => u.id === id && isTroopCarrier(u.kind)));
+      if (fresh.length === 0) return;
+      let wave = s.waves.at(-1);
+      if (!wave || view.tick - wave.tick > SETTING_OFF) {
+        wave = { tick: view.tick, unitIds: new Set() };
+        s.waves.push(wave);
+      }
+      for (const id of fresh) wave.unitIds.add(id);
+    },
+  });
   return seen;
 }
 

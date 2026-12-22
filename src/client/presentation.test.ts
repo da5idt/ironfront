@@ -50,7 +50,7 @@ describe("a Unit's facing", () => {
       issueCommand(match, 0, { type: "move", unitIds: [raider], target: { x, y } });
       seen.run(12);
       const facing = seen.unit(raider).facing;
-      // On to the end, so the next leg starts from where this one was headed.
+      // On to the end, so the next move starts from where this one was headed.
       seen.run(80);
       return facing;
     };

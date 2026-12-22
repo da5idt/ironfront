@@ -192,7 +192,7 @@ export class BuildingPainter {
     const sprite = this.of(placing.kind, owner);
     const off = sprite.gun ? gunOffset : 0;
     if (placing.line) {
-      // A line is of one-Cell pieces: each Cell shows what becomes of it.
+      // A line is of Walls, one Cell each: each Cell shows what becomes of it.
       for (const cell of placing.line) {
         const look = LINE_LOOK[cell.state];
         art.globalAlpha = 0.3;

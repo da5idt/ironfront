@@ -135,16 +135,16 @@ describe("placing a Building", () => {
     expect(canPlaceBuilding(view, "vehicleFactory", { x: 20, y: 20 })).toBe(true);
     // The answer is the one the Player's own view predicts, so it gives nothing away.
     expect(issueCommand(match, 0, { type: "placeBuilding", at: { x: 20, y: 20 } })).toEqual({ ok: true });
-    const factory = getPlayerView(match, 0).buildings.find((b) => b.kind === "vehicleFactory")!;
-    expect(factory).toMatchObject({ x: 20, y: 20 });
+    const vehicleFactory = getPlayerView(match, 0).buildings.find((b) => b.kind === "vehicleFactory")!;
+    expect(vehicleFactory).toMatchObject({ x: 20, y: 20 });
     const enemy = getPlayerView(match, 1).units.find((u) => u.id === hidden)!;
     const cell = { x: Math.floor(enemy.x), y: Math.floor(enemy.y) };
     // Nudged to a Cell just outside the footprint, not sent away, and unharmed.
     const outside = Math.max(
-      factory.x - cell.x,
-      cell.x - (factory.x + factory.width - 1),
-      factory.y - cell.y,
-      cell.y - (factory.y + factory.height - 1),
+      vehicleFactory.x - cell.x,
+      cell.x - (vehicleFactory.x + vehicleFactory.width - 1),
+      vehicleFactory.y - cell.y,
+      cell.y - (vehicleFactory.y + vehicleFactory.height - 1),
     );
     expect(outside).toBe(1);
     expect(enemy.hp).toBe(enemy.maxHp);

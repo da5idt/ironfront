@@ -164,7 +164,7 @@ describe("a line of Walls and Fog of War", () => {
     expect(plan.cells.map((c) => c.state)).toEqual(["placed", "placed", "placed", "placed", "placed"]);
   });
 
-  it("lays the line at its full length over a Building the Player has not seen: only that Wall fails and only its cost comes back", () => {
+  it("lays the line at its full length over a Building the Player has not seen: only that Wall is blocked and only its cost comes back", () => {
     const match = unseenWallOnTheLine();
     const tick = getPlayerView(match, 0).tick;
     expect(issueCommand(match, 0, line({ x: 4, y: 12 }, { x: 8, y: 12 }))).toEqual({ ok: true });
@@ -179,7 +179,7 @@ describe("a line of Walls and Fog of War", () => {
     expect(getPlayerView(match, 1).blockedPlacements).toEqual([]);
   });
 
-  it("accepts a line whose first Cell holds a Building the Player has not seen: the Wall the HQ built fails and its cost comes back", () => {
+  it("accepts a line whose first Cell holds a Building the Player has not seen: the Wall the HQ built is blocked and its cost comes back", () => {
     const match = unseenWallOnTheLine();
     expect(issueCommand(match, 0, line({ x: 6, y: 12 }, { x: 8, y: 12 }))).toEqual({ ok: true });
     expect(walls(match)).toEqual(row(12, 7, 8));

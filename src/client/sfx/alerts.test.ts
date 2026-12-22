@@ -220,7 +220,7 @@ describe("starting a new Match", () => {
     expect(alerts.banner(10.5)).toBeNull();
   });
 
-  it("clears the cooldowns, so the new Match's first alerts are said", () => {
+  it("clears the quiet times, so the new Match's first alerts are said", () => {
     const { alerts, said, finish } = setup();
     alerts.raise({ kind: "buildingsUnderAttack" }, 1);
     alerts.update(1, false);

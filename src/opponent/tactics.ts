@@ -1,5 +1,5 @@
 import { type BuildingView, type CellPos, OPPONENT, type UnitView, type Vec } from "../sim";
-import type { ArsenalShares } from "./economy";
+import { type ArsenalShares, MIXED_IN } from "./economy";
 
 // The Computer Opponent's fighting decisions that are worth testing on their own:
 // how big an attack wave must be, and which of several candidates is nearest.
@@ -41,7 +41,7 @@ export function waveReady(s: WaveState): boolean {
  */
 export function chooseWave(home: readonly UnitView[], size: number, shares: ArsenalShares): UnitView[] {
   const oldestFirst = [...home].sort((a, b) => a.id - b.id);
-  const mixedIn = (["tank", "rocketGunner"] as const).flatMap((kind) =>
+  const mixedIn = MIXED_IN.flatMap(({ kind }) =>
     oldestFirst.filter((u) => u.kind === kind).slice(0, Math.ceil(shares[kind] * size)),
   );
   const taken = new Set(mixedIn.slice(0, size));

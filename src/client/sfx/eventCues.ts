@@ -63,7 +63,7 @@ export function soundsForEvent(event: PresentationEvent): readonly SoundCue[] {
  * their own things are worth saying aloud: the other Player's losses show on
  * the Map. Credits short, Victory and defeat are raised where they happen
  * (main.ts), not from events. Raise as often as events come; the alerts'
- * cooldowns do the thinning.
+ * quiet times do the thinning.
  */
 export function alertForEvent(event: PresentationEvent, me: PlayerId): AlertEvent | null {
   switch (event.kind) {

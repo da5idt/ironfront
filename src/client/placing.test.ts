@@ -6,12 +6,13 @@ import {
   getPlayerView,
   HQ_BUILDS,
   issueCommand,
+  laidInLines,
   type Match,
   type PlayerView,
 } from "../sim";
 import { openMap } from "../sim/testing/maps";
 import { addTestBuilding, addTestUnit, setTestCredits } from "../sim/testing/setup";
-import { BLOCKED_PLACEMENT_HINT, blockedPlacementNews, lineHint, placedByDragging, placingLinePreview, placingLineRelease, placingMapClick, placingPreview } from "./placing";
+import { BLOCKED_PLACEMENT_HINT, blockedPlacementNews, lineHint, placingLinePreview, placingLineRelease, placingMapClick, placingPreview } from "./placing";
 
 /** A Match whose HQ has a Barracks ready to place. */
 function readyBarracks(): Match {
@@ -85,7 +86,7 @@ function wallCells(match: Match): string[] {
 
 describe("which Buildings are placed by dragging", () => {
   it("is the Wall and no other", () => {
-    expect(HQ_BUILDS.filter(placedByDragging)).toEqual(["wall"]);
+    expect(HQ_BUILDS.filter(laidInLines)).toEqual(["wall"]);
   });
 });
 

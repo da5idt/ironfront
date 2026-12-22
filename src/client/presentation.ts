@@ -152,7 +152,7 @@ export interface Presentation {
   /** Whether the HQ's Building was finished and waiting in the last view. */
   readonly ready: boolean;
   /** Whether the Player was short of power in the last view. */
-  readonly short: boolean;
+  readonly shortOfPower: boolean;
   /** Oldest first, never more than MAX_EFFECTS. */
   readonly effects: readonly Effect[];
   /** Oldest first, never more than MAX_MARKS. */
@@ -540,7 +540,7 @@ export function present(prev: Presentation | null, view: PlayerView): Presented 
     }
 
     if (view.production?.ready && !last.ready) events.push({ kind: "buildingReady" });
-    if (view.power.short && !last.short) events.push({ kind: "powerShort" });
+    if (view.power.short && !last.shortOfPower) events.push({ kind: "powerShort" });
 
     // A new Unit of the Player's own was trained if a training Building had its kind at the head of
     // its queue, done or a Tick from done, and has since started afresh. (The Harvester that comes with a
@@ -573,7 +573,7 @@ export function present(prev: Presentation | null, view: PlayerView): Presented 
       buildings,
       visibility: view.map.visibility,
       ready: view.production?.ready ?? false,
-      short: view.power.short,
+      shortOfPower: view.power.short,
       // The oldest make room: in a fight too big to show whole, the newest flashes are the ones to see.
       effects: effects.length > MAX_EFFECTS ? effects.slice(-MAX_EFFECTS) : effects,
       marks: marks.length > MAX_MARKS ? marks.slice(-MAX_MARKS) : marks,

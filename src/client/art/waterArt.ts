@@ -15,7 +15,7 @@ const LIT_SHARE = 0.3;
  * Calls `lit` for each sparkle lit on water Cell (cx, cy) at a moment, with
  * its art pixel inside the Cell (0..11) and its colour. A callback and not a
  * list: this runs for every water Cell on screen in every frame, and a list
- * per Cell would be so much litter for the garbage collector.
+ * per Cell would be so much garbage to clear away.
  */
 export function eachWaterGlint(
   cx: number,

@@ -179,7 +179,7 @@ export const RECIPES: Record<SoundName, Recipe> = {
       { kind: "tone", wave: "triangle", start: 0.13, duration: 0.3, gain: 0.4, from: 660, to: 660, attack: 0.01 },
     ],
   },
-  // Three quick rising pips, lighter than the Building's two notes.
+  // Three quick rising notes, lighter than the Building's two notes.
   unitTrained: {
     cap: 1,
     layers: [

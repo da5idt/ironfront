@@ -201,9 +201,9 @@ describe("Computer Opponent's Mechanics and its damaged Buildings", () => {
   it("spreads two Mechanics over two damaged Buildings, the worse off first", () => {
     const { match, mechanics } = staged(2);
     const hospital = damage(match, "hospital", 100);
-    const factory = damage(match, "vehicleFactory", 400);
+    const vehicleFactory = damage(match, "vehicleFactory", 400);
     expect(tends(createOpponent(0, 1).think(getPlayerView(match, 0)))).toEqual([
-      { type: "tend", unitIds: [mechanics[0]], targetId: factory.id },
+      { type: "tend", unitIds: [mechanics[0]], targetId: vehicleFactory.id },
       { type: "tend", unitIds: [mechanics[1]], targetId: hospital.id },
     ]);
   });
@@ -379,7 +379,7 @@ describe("Computer Opponent's Medics and Mechanics when a wave sets off", () => 
   it("sends neither with a wave nor as its scout", () => {
     const match = base([...BUILD_ORDER_DONE, "hospital"]);
     // Older than the Raiders: a wave takes the oldest Units waiting at home.
-    const support = (["medic", "medic", "mechanic", "mechanic"] as const).map((kind, i) =>
+    const supportUnits = (["medic", "medic", "mechanic", "mechanic"] as const).map((kind, i) =>
       addTestUnit(match, 0, kind, { x: 5 + i, y: 6 }),
     );
     // More Raiders than a first wave needs, so one leaves as soon as waves may.
@@ -387,7 +387,7 @@ describe("Computer Opponent's Medics and Mechanics when a wave sets off", () => 
     const given = play(match, createOpponent(0, 1), OPPONENT.firstWaveTick + 30 * SECONDS);
     const sentOut = given.filter((c) => c.type === "attackMove" || c.type === "attack" || c.type === "move");
     expect(sentOut.some((c) => c.type === "attackMove" && c.unitIds.length >= 6)).toBe(true);
-    expect(sentOut.flatMap((c) => c.unitIds).filter((id) => support.includes(id))).toEqual([]);
+    expect(sentOut.flatMap((c) => c.unitIds).filter((id) => supportUnits.includes(id))).toEqual([]);
   }, 30_000);
 });
 
@@ -400,8 +400,8 @@ describe("Computer Opponent's Hospital on Riverford against a passive Player", (
     for (const at of [{ x: 9, y: 9 }, { x: 12, y: 6 }, { x: 6, y: 12 }, { x: 12, y: 11 }]) addTestBuilding(match, 0, "turret", at);
     addTestBuilding(match, 0, "powerPlant", { x: 0, y: 0 });
     const opponent = createOpponent(1, 7);
-    let orderStoodAtHospital: boolean | null = null;
-    for (let t = 0; t < 8 * 60 * SECONDS && orderStoodAtHospital === null; t += THINK_EVERY_TICKS) {
+    let buildOrderStoodAtHospital: boolean | null = null;
+    for (let t = 0; t < 8 * 60 * SECONDS && buildOrderStoodAtHospital === null; t += THINK_EVERY_TICKS) {
       const started = play(match, opponent, THINK_EVERY_TICKS, 1).some(
         (c) => c.type === "startBuilding" && c.kind === "hospital",
       );
@@ -409,11 +409,11 @@ describe("Computer Opponent's Hospital on Riverford against a passive Player", (
       const kinds = getPlayerView(match, 1)
         .buildings.filter((b) => b.owner === 1)
         .map((b) => b.kind);
-      orderStoodAtHospital =
+      buildOrderStoodAtHospital =
         kinds.filter((k) => k === "refinery").length === 2 &&
         (["barracks", "vehicleFactory", "turret"] as const).every((k) => kinds.includes(k));
     }
-    expect(orderStoodAtHospital).toBe(true);
+    expect(buildOrderStoodAtHospital).toBe(true);
     play(match, opponent, 4 * 60 * SECONDS, 1);
     const units = getPlayerView(match, 1).units.filter((u) => u.owner === 1);
     expect(units.filter((u) => u.kind === "medic")).toHaveLength(2);

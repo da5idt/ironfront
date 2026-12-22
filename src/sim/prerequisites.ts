@@ -53,23 +53,23 @@ export function lockedView(m: MatchState, player: PlayerId): LockedView {
   return { buildings: lockedOf(PREREQUISITES.buildings, owned), units: lockedOf(PREREQUISITES.units, owned) };
 }
 
-/** Why a Command for a locked kind is rejected: every Building still missing, by name. */
-function reasonFor(missing: readonly BuildingKind[]): string {
-  return `needs ${missing.map((kind) => `a ${BUILDING_STATS[kind].name}`).join(" and ")}`;
+/**
+ * What a locked kind still needs, in words, a Building to a part: "needs a
+ * Refinery", "and a Power Plant". The one place the words are put together: a
+ * rejected Command gives the parts as its reason, and a locked button shows
+ * one to a line.
+ */
+export function needsParts(missing: readonly BuildingKind[]): string[] {
+  return missing.map((kind, i) => `${i === 0 ? "needs" : "and"} a ${BUILDING_STATS[kind].name}`);
 }
 
 /**
- * The reason a start-building Command for this kind is rejected as locked, or
- * null when the Player owns all it needs. It depends on the Player's own
- * Buildings only, so the answer tells nothing of the other Player.
+ * The reason a Command to start that Building or train that Unit is rejected
+ * as locked, or null when the Player owns all the kind needs. It depends on
+ * the Player's own Buildings only, so the answer tells nothing of the other Player.
  */
-export function lockedBuildingReason(m: MatchState, player: PlayerId, kind: BuildingKind): string | null {
-  const missing = lockedView(m, player).buildings[kind];
-  return missing ? reasonFor(missing) : null;
-}
-
-/** The same for a train Command. */
-export function lockedUnitReason(m: MatchState, player: PlayerId, kind: UnitKind): string | null {
-  const missing = lockedView(m, player).units[kind];
-  return missing ? reasonFor(missing) : null;
+export function lockedReason(m: MatchState, player: PlayerId, of: { readonly building: BuildingKind } | { readonly unit: UnitKind }): string | null {
+  const locked = lockedView(m, player);
+  const missing = "building" in of ? locked.buildings[of.building] : locked.units[of.unit];
+  return missing ? needsParts(missing).join(" ") : null;
 }

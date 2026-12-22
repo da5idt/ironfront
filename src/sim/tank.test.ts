@@ -119,11 +119,11 @@ describe("the Tank", () => {
   it("is trained at the Vehicle Factory as its fifth Unit, for 900 Credits in 14 seconds", () => {
     expect(TRAINS.vehicleFactory).toEqual(["raider", "harvester", "mechanic", "troopCarrier", "tank"]);
     const match = stage();
-    const factory = building(match, 0, "vehicleFactory", COL, ROW);
+    const vehicleFactory = building(match, 0, "vehicleFactory", COL, ROW);
     setTestCredits(match, 0, 1000);
     // A Power Plant, so the Vehicle Factory's draw does not leave the Player short of power and training at half speed.
     addTestBuilding(match, 0, "powerPlant", { x: 0, y: 8 });
-    expect(issueCommand(match, 0, { type: "train", buildingId: factory, kind: "tank" })).toEqual({ ok: true });
+    expect(issueCommand(match, 0, { type: "train", buildingId: vehicleFactory, kind: "tank" })).toEqual({ ok: true });
     expect(getPlayerView(match, 0).credits).toBe(100);
     const tanks = () => getPlayerView(match, 0).units.filter((u) => u.kind === "tank");
     run(match, 14 * TICKS_PER_SECOND - 1);

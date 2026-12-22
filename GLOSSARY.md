@@ -16,6 +16,10 @@ _Avoid_: Team, faction, army, side
 The Player whose decisions are made by the game. Once its first wave has set off it keeps a set share of its army as Tanks and as Rocket Gunners (tuning: `OPPONENT.tankShare`, `OPPONENT.rocketGunnerShare`), and each wave takes the same share of itself from those waiting at home; the Rocket Gunners Board its Troop Carrier with the Riflemen. It never sends a wave at a Wall: a wave is sent at Buildings that count toward Victory. A wave Unit attacks a Wall only when it stands idle short of its goal and the Opponent has seen no way round, or when it has ended short of the same goal twice (tuning: `OPPONENT.wallDoubtStands`) and no way leads there over ground the Opponent sees at that moment, whatever it remembers. The Wall is the first one it knows of on the shortest route from where the Unit stands. A Unit that has ended short twice and knows no Wall on that route goes to the first Cell of it that is out of sight, to see what stands there, and to no Cell twice until a Wall the wave attacked is down or the next wave sets off; with none left to look at it is sent at its goal again. Once a Wall the wave attacked is down, the wave goes on.
 _Avoid_: AI, bot, enemy, CPU
 
+**Arsenal**:
+The kinds the Computer Opponent mixes into its army beside its Riflemen and Raiders, each with the share of its army it keeps as that kind: the Tank and the Rocket Gunner. The shares are the tuning file's (`OPPONENT.tankShare`, `OPPONENT.rocketGunnerShare`) unless an Opponent is made with its own; with every share at 0 it trains and sends neither kind, and plays as it did before it knew of them. One list names the kinds, for what it trains and for what a wave takes along.
+_Avoid_: Loadout, army mix, composition
+
 **Parking Cell**:
 The Cell near its HQ, to one side of where its new Units gather, on which the Computer Opponent keeps a Troop Carrier that is not out with an attack. Standing there it is out of reach of the Medics and Mechanics it would otherwise Collect, and it is where the Infantry of a wave about to attack (Riflemen and Rocket Gunners) Board it. One that stops very near it at the end of its first Drive there counts as parked, since other Units may stand on the Cell itself (tuning: `OPPONENT.parkedWithinCells`). One that finds no way onto it, and so stops short of it twice, counts as parked where it stopped within a wider distance, about as far as the rally point is (tuning: `OPPONENT.parkedNoWayCells`). One that stopped farther off than that, as one recalled from an attack can, is not Boarded where it stands: it is sent to its Parking Cell again every so often (tuning: `OPPONENT.parkAgainTicks`).
 _Avoid_: Garage, depot, bay, parking spot
@@ -229,6 +233,14 @@ _Avoid_: Help menu, manual, tutorial, cheat sheet
 **Passenger mark**:
 One of the small marks over a Troop Carrier of the person playing, one for each place inside: bright for a place a Passenger has taken, dark for a free one. The other Player's Troop Carriers show none.
 _Avoid_: Pip, seat icon
+
+**Power line**:
+The line of the side panel under the minimap that shows the person's own Power: a bolt, the draw and the supply as numbers, and a bar that fills as the supply is used. It turns to the warning colour and reads "short" while the Player is short of power. It shows nothing of the other Player's Power.
+_Avoid_: Power bar, power meter, energy bar
+
+**Power mark**:
+The bolt and number on a build button that say what a Building of that kind would add to the Player's supply ("+100") or to its draw ("-30"). A kind that does neither, such as the Wall, has none.
+_Avoid_: Power badge, power cost, power icon
 
 **Control Group**:
 A selection of Units the person playing has saved under a number from 1 to 9, to get back with one key. It belongs to the person's controls, not to the Match: the Computer Opponent has none and no rule depends on it.

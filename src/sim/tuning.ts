@@ -1,4 +1,4 @@
-import type { BuildingKind, TendTargetClass, UnitClass, UnitKind } from "./types";
+import type { BuildingKind, TargetClass, UnitClass, UnitKind } from "./types";
 
 // Every balance number lives here so a tweak is a one-line change.
 // Times are in Ticks (20 per second); distances in Cells.
@@ -15,7 +15,7 @@ export interface WeaponStats {
 }
 
 /** A weapon's damage multiplier for each class of target. */
-export type DamageMultipliers = Readonly<Record<TendTargetClass, number>>;
+export type DamageMultipliers = Readonly<Record<TargetClass, number>>;
 
 /** Full damage to everything: what every weapon had before weapons told their targets apart. */
 const EVEN: DamageMultipliers = { infantry: 1, vehicle: 1, building: 1 };
@@ -138,7 +138,7 @@ export const UNIT_STATS: Readonly<Record<UnitKind, UnitStats>> = {
     trainTicks: 14 * TICKS_PER_SECOND,
     maxHp: 400,
     speed: 2,
-    // A cannon: made for armour and walls, and wasted on a figure on foot.
+    // A cannon: made for Vehicles and Buildings, and wasted on Infantry.
     damage: 30,
     against: { infantry: 0.25, vehicle: 1, building: 1 },
     range: 4.5,
@@ -153,7 +153,7 @@ export const UNIT_STATS: Readonly<Record<UnitKind, UnitStats>> = {
     // Fragile, and slower on foot than a Rifleman under the launcher's weight: it needs an escort.
     maxHp: 45,
     speed: 1.3,
-    // A rocket: made for armour, good against walls, and nearly wasted on a figure on foot.
+    // A rocket: made for Vehicles, good against Buildings, and nearly wasted on Infantry.
     damage: 24,
     against: { infantry: 0.25, vehicle: 1, building: 0.75 },
     range: 4.5,
@@ -304,7 +304,7 @@ export const SHORT_OF_POWER = {
 } as const;
 
 /** Health a second a Unit restores in what it Tends, by what the target is; 0 where it cannot help. */
-export type TendRates = Readonly<Record<TendTargetClass, number>>;
+export type TendRates = Readonly<Record<TargetClass, number>>;
 
 /** The Unit kinds that can Tend. A kind not listed here helps nothing. */
 export const TEND_RATES: Readonly<Partial<Record<UnitKind, TendRates>>> = {
@@ -315,9 +315,9 @@ export const TEND_RATES: Readonly<Partial<Record<UnitKind, TendRates>>> = {
 /**
  * Health a second a Unit of that kind restores in a target of that class; 0
  * when it cannot help it. Every rule that asks "can it help?" asks here, so a
- * new support kind is a new line of numbers above.
+ * new kind of support Unit is a new line of numbers above.
  */
-export function tendRate(kind: UnitKind, target: TendTargetClass): number {
+export function tendRate(kind: UnitKind, target: TargetClass): number {
   return TEND_RATES[kind]?.[target] ?? 0;
 }
 
@@ -519,11 +519,10 @@ export const OPPONENT = {
    * neither and plays as it did without them. Kept well under half: a Tank costs as much as nine Riflemen and
    * both are nearly wasted on Infantry, so they stiffen a wave and do not replace it.
    *
-   * The Match two Opponents play against each other in the tests is sensitive to these two. With them as they
-   * are it is over at Tick 26134 of the 36000 it is given (23438 with both at 0); of the twenty-four pairs
-   * tried, Tanks from 0.05 to 0.2 and Rocket Gunners from 0.05 to 0.3, four were not over in time. Those do
-   * not end at all: in three the Ore runs out with fewer Units left at home than a wave asks for, and in one
-   * both Players lose their Harvesters and cannot pay for another.
+   * The Match two Opponents play against each other in the tests is sensitive to these two: with some pairs
+   * close to these it does not end at all, because the Ore runs out with fewer Units left at home than a wave
+   * asks for, or both Players lose their Harvesters and cannot pay for another. Play that Match again after a
+   * change to either; the arsenal tests hold it to a Victory inside its time.
    */
   tankShare: 0.1,
   rocketGunnerShare: 0.2,
@@ -541,6 +540,12 @@ export const OPPONENT = {
   dangerRadius: 8,
   /** How long a sighting of an enemy fighter keeps ground unsafe. */
   dangerTicks: 60 * TICKS_PER_SECOND,
+  /**
+   * How much ground round the last sighting of an enemy fighter must be Visible for it to count as fallen, in Cells
+   * each way: as far as the fastest Unit gets between two thinks, so wherever it could have got to is in sight.
+   * Wider, and a scout shot beside a lone Rifleman, who sees five Cells, would not count.
+   */
+  goneRadius: 2,
   /** Once the enemy base is found, the scout explores everything this many Cells from the HQ, looking for Ore. */
   homeExploreRadius: 28,
   /**

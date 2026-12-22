@@ -57,7 +57,7 @@ describe("becoming short of power", () => {
     expect(shortEvents(seen.events)).toHaveLength(2);
   });
 
-  it("is the Player's own news: the other Player running short tells this one nothing", () => {
+  it("is the Player's own news: the other Player going short of power tells this one nothing", () => {
     const match = createMatch(openMap(40, 40), 1);
     const seen = watch(match, 0);
     addTestBuilding(match, 1, "vehicleFactory", { x: 28, y: 30 });

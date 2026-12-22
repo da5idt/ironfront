@@ -240,7 +240,7 @@ describe("the Attack-move Command", () => {
     const before = buildingAt(match, 1, hqAt)!.hp;
     run(match, UNIT_STATS.raider.reloadTicks);
     expect(before - buildingAt(match, 1, hqAt)!.hp).toBe(9 * UNIT_STATS.raider.damage);
-    // And the group still finishes the trip once the HQ is gone.
+    // And the group still walks its route to the end once the HQ is gone.
     setTestBuildingHp(match, hq.id, 1);
     runUntil(match, () => raiders.every((id) => Math.hypot(find(match, id)!.x - 45.5, find(match, id)!.y - (ROW + 0.5)) < 3));
   });

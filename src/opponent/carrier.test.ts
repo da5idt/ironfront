@@ -3,8 +3,6 @@ import {
   advanceTick,
   type BuildingKind,
   type Command,
-  createMatch,
-  getMatchStatus,
   getPlayerView,
   isInfantry,
   issueCommand,
@@ -15,11 +13,22 @@ import {
   type UnitKind,
   type UnitView,
 } from "../sim";
-import { RIVERFORD } from "../game/maps/riverford";
 import { testMap } from "../sim/testing/maps";
 import { addTestBuilding, addTestUnit, setTestBuildingHp, setTestCredits, setTestUnitHp } from "../sim/testing/setup";
 import { createOpponent, THINK_EVERY_TICKS } from "./opponent";
-import { BUILD_ORDER_DONE, type Given, opponentPastItsFirstWave, play, PLENTY, SECONDS, base as stagedBase } from "./testing/stage";
+import {
+  BUILD_ORDER_DONE,
+  type Given,
+  MINUTES,
+  opponentPastItsFirstWave,
+  play,
+  playOpponents,
+  PLENTY,
+  riverfordAgainstPassive,
+  riverfordWithTwoOpponents,
+  SECONDS,
+  base as stagedBase,
+} from "./testing/stage";
 
 // The Opponent's Troop Carrier, through its own seam: its Player view in,
 // Commands out. It plays Player 0 on openMap(40, 40): HQ on (0..2, 0..2),
@@ -74,10 +83,10 @@ describe("Computer Opponent counting its Passengers", () => {
       setTestBuildingHp(match, building.id, building.maxHp - by);
       return building.id;
     };
-    const factory = damaged("vehicleFactory", 400);
+    const vehicleFactory = damaged("vehicleFactory", 400);
     const hospital = damaged("hospital", 100);
     const opponent = createOpponent(0, 1);
-    expect(opponent.think(getPlayerView(match, 0))).toContainEqual({ type: "tend", unitIds: [first], targetId: factory });
+    expect(opponent.think(getPlayerView(match, 0))).toContainEqual({ type: "tend", unitIds: [first], targetId: vehicleFactory });
 
     // It Boards the Troop Carrier beside it before it has taken a step.
     expect(issueCommand(match, 0, { type: "board", unitIds: [first], targetId: carrier })).toEqual({ ok: true });
@@ -438,20 +447,18 @@ describe("Computer Opponent's waves with a Troop Carrier on Riverford when nothi
   }
 
   it("brings every Troop Carrier to the gathering point with the wave, and Unloads every Passenger there", () => {
-    const match = createMatch(RIVERFORD, 7);
+    const { match, opponents } = riverfordAgainstPassive();
     // Player 0 gives no Commands. Its Turrets stop each wave at its base (its HQ is at (4, 4)), so several are sent,
     // and they reach no farther than the gathering points, which are well short of it.
     for (const at of [{ x: 9, y: 9 }, { x: 12, y: 6 }, { x: 6, y: 12 }, { x: 12, y: 11 }]) addTestBuilding(match, 0, "turret", at);
     // And a Power Plant in its corner: four Turrets draw more than its HQ supplies, and short of power they fire half as often.
     addTestBuilding(match, 0, "powerPlant", { x: 0, y: 0 });
     expect(getPlayerView(match, 0).power.short).toBe(false);
-    const opponent = createOpponent(1, 7);
     const waves: CarrierWave[] = [];
     // Ten minutes: the Troop Carrier comes after the Hospital, and the Power Plants the base needs come out of the
     // same Credits, so the wave at six minutes still leaves on foot and the one at seven and a half takes it.
-    for (let t = 0; t < 10 * 60 * SECONDS && getMatchStatus(match).state === "running"; t++) {
-      if (t % THINK_EVERY_TICKS === 0) {
-        const view = getPlayerView(match, 1);
+    playOpponents(match, opponents, 10 * MINUTES, {
+      beforeThink: (_player, view) => {
         const own = view.units.filter((u) => u.owner === 1);
         const wave = waves.at(-1);
         const carrier = own.find((u) => u.id === wave?.carrier);
@@ -459,26 +466,25 @@ describe("Computer Opponent's waves with a Troop Carrier on Riverford when nothi
           const left = own.filter((u) => wave.onFoot.includes(u.id)).map((u) => apart(u, wave.gatherAt!));
           if (left.length > 0) wave.farthestAhead = Math.max(wave.farthestAhead, Math.min(...left) - apart(carrier, wave.gatherAt));
         }
-        for (const command of opponent.think(view)) {
-          expect(issueCommand(match, 1, command), JSON.stringify(command)).toEqual({ ok: true });
-          if (command.type === "board") {
-            waves.push({ carrier: command.targetId, gatherAt: null, onFoot: [], farthestAhead: -Infinity, unloaded: null });
-          }
-          const current = waves.at(-1);
-          if (!current) continue;
-          // The first Attack-move after the Board Command is the wave's Units on foot setting off.
-          if (command.type === "attackMove" && !current.gatherAt) {
-            current.gatherAt = command.target;
-            current.onFoot = [...command.unitIds];
-          }
-          if (command.type === "unload" && command.unitIds.includes(current.carrier) && current.gatherAt && !current.unloaded) {
-            const at = own.find((u) => u.id === current.carrier)!;
-            current.unloaded = { apart: apart(at, current.gatherAt), inside: at.passengers!.length };
-          }
+      },
+      onCommand: (_player, view, command, result) => {
+        expect(result, JSON.stringify(command)).toEqual({ ok: true });
+        if (command.type === "board") {
+          waves.push({ carrier: command.targetId, gatherAt: null, onFoot: [], farthestAhead: -Infinity, unloaded: null });
         }
-      }
-      advanceTick(match);
-    }
+        const current = waves.at(-1);
+        if (!current) return;
+        // The first Attack-move after the Board Command is the wave's Units on foot setting off.
+        if (command.type === "attackMove" && !current.gatherAt) {
+          current.gatherAt = command.target;
+          current.onFoot = [...command.unitIds];
+        }
+        if (command.type === "unload" && command.unitIds.includes(current.carrier) && current.gatherAt && !current.unloaded) {
+          const at = view.units.find((u) => u.owner === 1 && u.id === current.carrier)!;
+          current.unloaded = { apart: apart(at, current.gatherAt), inside: at.passengers!.length };
+        }
+      },
+    });
     // The first waves go on foot: there is no Troop Carrier before the first has set off, and it is trained after
     // the second. Each one after has as many Riflemen as there is room for Board the Troop Carrier.
     expect(waves.length).toBeGreaterThanOrEqual(1);
@@ -491,12 +497,8 @@ describe("Computer Opponent's waves with a Troop Carrier on Riverford when nothi
 });
 
 describe("Computer Opponent against itself on Riverford", () => {
-  it("sets a wave off with a Troop Carrier it trained full of Infantry, and Unloads them at the gathering point", () => {
-    const match = createMatch(RIVERFORD, 3);
-    const seats = [
-      { player: 0 as const, opponent: createOpponent(0, 11) },
-      { player: 1 as const, opponent: createOpponent(1, 12) },
-    ];
+  it("has one of the two, within ten minutes, set a wave off with a Troop Carrier it trained full of Infantry and Unload them at the gathering point", () => {
+    const { match, opponents } = riverfordWithTwoOpponents();
     /** One wave that Boards a Troop Carrier, from its Board Command on. */
     interface Carried {
       readonly boarded: readonly number[];
@@ -509,44 +511,37 @@ describe("Computer Opponent against itself on Riverford", () => {
     const carried: { 0: Carried | null; 1: Carried | null } = { 0: null, 1: null };
     let there: Carried | null = null;
     let by: 0 | 1 = 0;
-    // Ten minutes, where nine did before the Opponent trained Tanks and Rocket Gunners (#97), and each wave
-    // that Boards is followed on its own, where before it was the first Player to Board alone. In this Match
-    // the two Players' waves leave on the same Ticks and meet halfway, where a Troop Carrier is hit and puts
-    // its Passengers out. That was Player 0's first, and its second got there; now it is Player 0's first
-    // two and Player 1's first, and the first to get there is Player 1's second, which Unloads at Tick 11360.
-    for (let t = 0; t < 10 * 60 * SECONDS && !there; t++) {
-      if (t % THINK_EVERY_TICKS === 0) {
-        for (const { player, opponent } of seats) {
-          const view = getPlayerView(match, player);
-          const carrier = view.units.find((u) => u.owner === player && u.kind === "troopCarrier");
-          for (const command of opponent.think(view)) {
-            expect(issueCommand(match, player, command), JSON.stringify(command)).toEqual({ ok: true });
-            if (command.type === "train" && command.kind === "troopCarrier") trained[player] = true;
-            if (command.type === "board") {
-              carried[player] = { boarded: [...command.unitIds], setOffWith: null, gatherAt: { x: 0, y: 0 }, unloadedNearGathering: null };
-            }
-            const c = carried[player];
-            if (!c || !carrier) continue;
-            // That Player's first Attack-move after the Board Command is the wave's Units on foot setting off.
-            if (command.type === "attackMove" && !c.setOffWith) {
-              c.setOffWith = carrier.passengers!.map((p) => p.kind);
-              c.gatherAt = command.target;
-            }
-            // Only a wave that has set off: one called off at home Unloads there.
-            if (command.type === "unload" && c.setOffWith && carrier.passengers!.length > 0) {
-              c.unloadedNearGathering = apart(carrier, c.gatherAt) <= 6;
-              there = c;
-              by = player;
-            }
-          }
+    // Each wave that Boards is followed on its own, and the first to get there counts, whichever Player's it
+    // is: in this Match the two Players' waves leave on the same Ticks and meet halfway, where a Troop Carrier
+    // that is hit puts its Passengers out, so an early wave of either may never Unload at its gathering point.
+    playOpponents(match, opponents, 10 * MINUTES, {
+      done: () => there !== null,
+      onCommand: (player, view, command, result) => {
+        expect(result, JSON.stringify(command)).toEqual({ ok: true });
+        const carrier = view.units.find((u) => u.owner === player && u.kind === "troopCarrier");
+        if (command.type === "train" && command.kind === "troopCarrier") trained[player] = true;
+        if (command.type === "board") {
+          carried[player] = { boarded: [...command.unitIds], setOffWith: null, gatherAt: { x: 0, y: 0 }, unloadedNearGathering: null };
         }
-      }
-      advanceTick(match);
-    }
+        const c = carried[player];
+        if (!c || !carrier) return;
+        // That Player's first Attack-move after the Board Command is the wave's Units on foot setting off.
+        if (command.type === "attackMove" && !c.setOffWith) {
+          c.setOffWith = carrier.passengers!.map((p) => p.kind);
+          c.gatherAt = command.target;
+        }
+        // Only a wave that has set off: one called off at home Unloads there.
+        if (command.type === "unload" && c.setOffWith && carrier.passengers!.length > 0) {
+          c.unloadedNearGathering = apart(carrier, c.gatherAt) <= 6;
+          there = c;
+          by = player;
+        }
+      },
+    });
     expect(there).not.toBeNull();
     expect(trained[by]).toBe(true);
     expect(there!.boarded).toHaveLength(TROOP_CARRIER.capacity);
-    // Riflemen and Rocket Gunners, since #97: whoever of the wave is on foot.
+    // Riflemen and Rocket Gunners: whoever of the wave is on foot.
     expect(there!.setOffWith).toHaveLength(TROOP_CARRIER.capacity);
     expect(there!.setOffWith!.filter((kind) => !isInfantry(kind))).toEqual([]);
     expect(there!.unloadedNearGathering).toBe(true);

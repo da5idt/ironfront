@@ -73,10 +73,10 @@ describe("train is rejected, changing nothing", () => {
   it("for a Unit the Building does not train, or a Building that trains nothing", () => {
     const match = createMatch(openMap(30, 30), 1);
     const barracks = building(match, 0, "barracks", 10, 10);
-    const factory = building(match, 0, "vehicleFactory", 14, 10);
+    const vehicleFactory = building(match, 0, "vehicleFactory", 14, 10);
     const hq = getPlayerView(match, 0).buildings.find((b) => b.kind === "hq")!.id;
     expect(issueCommand(match, 0, { type: "train", buildingId: barracks, kind: "raider" }).ok).toBe(false);
-    expect(issueCommand(match, 0, { type: "train", buildingId: factory, kind: "rifleman" }).ok).toBe(false);
+    expect(issueCommand(match, 0, { type: "train", buildingId: vehicleFactory, kind: "rifleman" }).ok).toBe(false);
     expect(issueCommand(match, 0, { type: "train", buildingId: hq, kind: "rifleman" }).ok).toBe(false);
     expect(getPlayerView(match, 0).credits).toBe(ECONOMY.startingCredits);
   });
@@ -93,20 +93,20 @@ describe("train is rejected, changing nothing", () => {
 describe("the queue", () => {
   it("trains the oldest Unit first; only it makes progress", () => {
     const match = createMatch(openMap(30, 30), 1);
-    const factory = building(match, 0, "vehicleFactory", 10, 10);
+    const vehicleFactory = building(match, 0, "vehicleFactory", 10, 10);
     // A Power Plant, so the Vehicle Factory's draw does not leave the Player short of power and training at half speed.
     addTestBuilding(match, 0, "powerPlant", { x: 0, y: 8 });
     setTestCredits(match, 0, 10_000);
-    issueCommand(match, 0, { type: "train", buildingId: factory, kind: "raider" });
-    issueCommand(match, 0, { type: "train", buildingId: factory, kind: "harvester" });
+    issueCommand(match, 0, { type: "train", buildingId: vehicleFactory, kind: "raider" });
+    issueCommand(match, 0, { type: "train", buildingId: vehicleFactory, kind: "harvester" });
     const raider = UNIT_STATS.raider.trainTicks;
     run(match, raider / 2);
-    expect(viewOf(match, 0, factory).training).toMatchObject({ queue: ["raider", "harvester"], progress: 0.5 });
+    expect(viewOf(match, 0, vehicleFactory).training).toMatchObject({ queue: ["raider", "harvester"], progress: 0.5 });
     const before = ownUnits(match).length;
     run(match, raider / 2);
     expect(ownUnits(match)).toHaveLength(before + 1);
     expect(ownUnits(match).at(-1)!.kind).toBe("raider");
-    expect(viewOf(match, 0, factory).training).toMatchObject({ queue: ["harvester"], progress: 0 });
+    expect(viewOf(match, 0, vehicleFactory).training).toMatchObject({ queue: ["harvester"], progress: 0 });
   });
 });
 
@@ -164,16 +164,16 @@ describe("where a new Unit appears", () => {
 describe("cancelling training", () => {
   it("takes the newest Unit off the queue and refunds it, leaving the one in training alone", () => {
     const match = createMatch(openMap(30, 30), 1);
-    const factory = building(match, 0, "vehicleFactory", 10, 10);
+    const vehicleFactory = building(match, 0, "vehicleFactory", 10, 10);
     // A Power Plant, so the Vehicle Factory's draw does not leave the Player short of power and training at half speed.
     addTestBuilding(match, 0, "powerPlant", { x: 0, y: 8 });
     setTestCredits(match, 0, 10_000);
-    issueCommand(match, 0, { type: "train", buildingId: factory, kind: "raider" });
-    issueCommand(match, 0, { type: "train", buildingId: factory, kind: "harvester" });
+    issueCommand(match, 0, { type: "train", buildingId: vehicleFactory, kind: "raider" });
+    issueCommand(match, 0, { type: "train", buildingId: vehicleFactory, kind: "harvester" });
     run(match, UNIT_STATS.raider.trainTicks / 4);
-    expect(issueCommand(match, 0, { type: "cancelTraining", buildingId: factory })).toEqual({ ok: true });
+    expect(issueCommand(match, 0, { type: "cancelTraining", buildingId: vehicleFactory })).toEqual({ ok: true });
     expect(getPlayerView(match, 0).credits).toBe(10_000 - UNIT_STATS.raider.cost);
-    expect(viewOf(match, 0, factory).training).toMatchObject({ queue: ["raider"], progress: 0.25 });
+    expect(viewOf(match, 0, vehicleFactory).training).toMatchObject({ queue: ["raider"], progress: 0.25 });
   });
 
   it("refunds the Unit in training when it is the only one, and its progress is lost", () => {
@@ -263,7 +263,7 @@ describe("rally points", () => {
 });
 
 describe("new Harvesters", () => {
-  // Ore just above the Factory, and a second field far off to the south-west.
+  // Ore just above the Vehicle Factory, and a second field far off to the south-west.
   const rows = Array.from({ length: 30 }, (_, y) =>
     Array.from({ length: 30 }, (_, x) =>
       (y === 8 && x >= 12 && x <= 13) || (y === 22 && x >= 2 && x <= 3) ? "*" : ".",
@@ -282,16 +282,16 @@ describe("new Harvesters", () => {
 
   it("start harvesting the nearest Ore on their own", () => {
     const match = createMatch(testMap(rows), 1);
-    const factory = building(match, 0, "vehicleFactory", 12, 10);
-    issueCommand(match, 0, { type: "train", buildingId: factory, kind: "harvester" });
+    const vehicleFactory = building(match, 0, "vehicleFactory", 12, 10);
+    issueCommand(match, 0, { type: "train", buildingId: vehicleFactory, kind: "harvester" });
     expect(rowWhereItDigs(match)).toBe(8);
   });
 
   it("harvest the Ore nearest the rally point instead of stopping there, when one is set", () => {
     const match = createMatch(testMap(rows), 1);
-    const factory = building(match, 0, "vehicleFactory", 12, 10);
-    issueCommand(match, 0, { type: "setRallyPoint", buildingId: factory, target: { x: 4, y: 20 } });
-    issueCommand(match, 0, { type: "train", buildingId: factory, kind: "harvester" });
+    const vehicleFactory = building(match, 0, "vehicleFactory", 12, 10);
+    issueCommand(match, 0, { type: "setRallyPoint", buildingId: vehicleFactory, target: { x: 4, y: 20 } });
+    issueCommand(match, 0, { type: "train", buildingId: vehicleFactory, kind: "harvester" });
     expect(rowWhereItDigs(match)).toBe(22);
   });
 });

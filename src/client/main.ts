@@ -10,8 +10,10 @@ import {
   getMatchStatus,
   getPlayerView,
   issueCommand,
+  laidInLines,
   type Match,
   type PlayerId,
+  type UnitKind,
 } from "../sim";
 import { createOpponent, type Opponent, THINK_EVERY_TICKS } from "../opponent/opponent";
 import {
@@ -45,7 +47,6 @@ import { cameraOnMinimapPoint, minimapToCell } from "./minimap";
 import {
   LINE_PLACING_HINT,
   lineHint,
-  placedByDragging,
   type PlacingLinePreview,
   type PlacingOutcome,
   BLOCKED_PLACEMENT_HINT,
@@ -93,7 +94,6 @@ import { sellKeyCommand } from "./sellPanel";
 import {
   type ButtonTarget,
   creditsShortPress,
-  type LockedPress,
   lockedPress,
   showsBuildMenu,
   sidePanelPress,
@@ -184,7 +184,7 @@ const alerts = createAlerts({
   volume: () => channelGain(sfx.settings(), "alerts"),
   soundUnlocked: () => soundEngine.unlocked(),
 });
-/** Seconds of play: stops while paused, so alert cooldowns and waits do not run under the Paused screen. */
+/** Seconds of play: stops while paused, so alert quiet times and waits do not run under the Paused screen. */
 let playSeconds = 0;
 const music = createMusic(soundEngine, newSeed());
 // Browsers only let sound start from a click or key press. Captured on the window, so this runs
@@ -372,7 +372,7 @@ function showBuildTab(tab: BuildTabId): void {
 /** How long a locked button's frame stays lit after a press on it. */
 const LOCKED_PRESS_MS = 900;
 /** The locked button last pressed and when, so its frame can light up over the reason it reads. */
-let lockedPressed: { readonly kind: LockedPress["kind"]; readonly at: number } | null = null;
+let lockedPressed: { readonly kind: BuildingKind | UnitKind; readonly at: number } | null = null;
 
 /** A click on, or the menu key of, a side panel button: the build menu's or the selected trainer's. */
 function pressSidePanel(target: ButtonTarget, button: "left" | "right"): void {
@@ -386,7 +386,7 @@ function pressSidePanel(target: ButtonTarget, button: "left" | "right"): void {
   if (!action) {
     // A locked button gives no Command: all a press does is point at the reason it reads.
     const locked = lockedPress(view, selectedBuilding, buildTab, layout.buttons, target, button);
-    if (locked) lockedPressed = { kind: locked.kind, at: performance.now() };
+    if (locked) lockedPressed = { kind: locked, at: performance.now() };
     if (creditsShortPress(view, selectedBuilding, buildTab, layout.buttons, target, button)) {
       alerts.raise({ kind: "creditsShort" }, playSeconds);
     }
@@ -536,7 +536,7 @@ canvas.addEventListener("mousedown", (e) => {
   const inView = toMapView(layout, at);
   if (placing) {
     // While placing, a Map click never selects or orders anyone about.
-    if (e.button === 0 && placedByDragging(placing)) {
+    if (e.button === 0 && laidInLines(placing)) {
       // A line begins: it is laid when the button comes up, on this Cell for a click with no drag.
       lineStart = screenToCell(camera, inView.x, inView.y);
     } else if (e.button === 0 || e.button === 2) {
@@ -668,7 +668,7 @@ function restart(): void {
   paused = false;
   helpOpen = false;
   clock = { accumulatedMs: 0 };
-  // "Defeat" may still be being said, and the old Match's cooldowns would swallow the new one's first alerts.
+  // "Defeat" may still be being said, and the old Match's quiet times would swallow the new one's first alerts.
   alerts.reset();
 }
 
@@ -767,7 +767,7 @@ function frame(now: number): void {
   // Placing ended some other way (Escape, a right-click, a restart) with the button still down: no line is left to lay.
   if (!placing) lineStart = null;
   const line = covered ? null : linePreview();
-  const placingHint = line ? lineHint(line) : placing && placedByDragging(placing) ? LINE_PLACING_HINT : null;
+  const placingHint = line ? lineHint(line) : placing && laidInLines(placing) ? LINE_PLACING_HINT : null;
   const blockedHint = blockedTold && playSeconds < blockedTold.until ? BLOCKED_PLACEMENT_HINT : null;
 
   const cameraSeconds = Math.min(frameMs, MAX_CAMERA_FRAME_MS) / 1000;

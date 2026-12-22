@@ -4,18 +4,13 @@ import {
   canPlaceBuilding,
   type CellPos,
   cellIndexIn,
+  type Footprint,
   type PlayerView,
 } from "../sim";
 
 // Where the Computer Opponent puts a finished Building. It asks the same
 // placement rule the person's preview uses, so it never tries a spot the
 // Simulation would refuse on what it knows.
-
-/** The Cells a Building covers or would cover. */
-export interface Footprint extends CellPos {
-  readonly width: number;
-  readonly height: number;
-}
 
 /** How far from the wanted spot to look before giving up. */
 const SEARCH_RADIUS = 12;
@@ -28,7 +23,7 @@ const SEARCH_RADIUS = 12;
  * keeps off every footprint in `blocked`: spots the view shows free where a
  * placement was blocked all the same.
  */
-export function findBuildSite(view: PlayerView, kind: BuildingKind, near: CellPos, blocked: readonly Footprint[] = []): CellPos | null {
+export function findBuildSite(view: PlayerView, kind: BuildingKind, near: CellPos, blocked: readonly Footprint[]): CellPos | null {
   const { width, height } = BUILDING_STATS[kind];
   const cx = near.x + 0.5;
   const cy = near.y + 0.5;
@@ -43,7 +38,7 @@ export function findBuildSite(view: PlayerView, kind: BuildingKind, near: CellPo
       if (!canPlaceBuilding(view, kind, at) || coversOre(view, at, width, height) || crowded(view, at, width, height)) {
         continue;
       }
-      if (blocked.some((b) => overlap(b, { x, y, width, height }))) continue;
+      if (blocked.some((b) => footprintsOverlap(b, { x, y, width, height }))) continue;
       best = at;
       bestD = d;
     }
@@ -51,7 +46,8 @@ export function findBuildSite(view: PlayerView, kind: BuildingKind, near: CellPo
   return best;
 }
 
-function overlap(a: Footprint, b: Footprint): boolean {
+/** Whether two footprints share a Cell. */
+export function footprintsOverlap(a: Footprint, b: Footprint): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 

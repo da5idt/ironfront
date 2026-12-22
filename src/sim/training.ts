@@ -4,7 +4,7 @@ import type { CommandHandler } from "./handlers";
 import { freeCellAround } from "./building";
 import { claimedCells, freeCellNear, orderMoveTo } from "./movement";
 import { workShares } from "./power";
-import { lockedUnitReason } from "./prerequisites";
+import { lockedReason } from "./prerequisites";
 import type { BuildingState, MatchState, UnitState } from "./state";
 import { inBounds, spawnUnit } from "./state";
 import { TRAINING, UNIT_STATS } from "./tuning";
@@ -91,7 +91,7 @@ export const handleTrain: CommandHandler<"train"> = (m, player, command): Comman
   if (typeof b === "string") return reject(b);
   if (!TRAINS[b.kind]!.includes(command.kind)) return reject("that Building cannot train that Unit");
   // Asked here and nowhere later: a Unit already in the queue comes out whatever is lost meanwhile.
-  const locked = lockedUnitReason(m, player, command.kind);
+  const locked = lockedReason(m, player, { unit: command.kind });
   if (locked) return reject(locked);
   if (b.queue.length >= TRAINING.queueSize) return reject("the queue is full");
   const state = m.players[player];

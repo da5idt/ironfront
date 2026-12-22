@@ -2,8 +2,8 @@ import { BUILDING_STATS, type BuildingKind, type LockedView, TRAINING, UNIT_STAT
 import { BUTTON_MARGIN, BUTTONS_HEADER } from "./buildPanel";
 import { drawMenuButton } from "./buttonPainter";
 import type { Rect } from "./layout";
-import { needsLines } from "./lockedLabel";
-import { BUTTON_EDGE, BUTTON_LOCKED, BUTTON_PROGRESS, HUD_TEXT } from "./palette";
+import { lockedLook } from "./lockedLabel";
+import { BUTTON_EDGE, BUTTON_PROGRESS, HUD_TEXT } from "./palette";
 import { type Trainer, trainButtons, trainButtonState, type TrainButtonState } from "./trainPanel";
 
 // Draws the selected training Building's train buttons from the same
@@ -50,8 +50,7 @@ export function drawTrainPanel(
 
   for (const [index, { kind, rect }] of trainButtons(area, building.kind).entries()) {
     const state = trainButtonState(credits, training, kind, locked);
-    const isLocked = state.status === "locked";
-    const pressed = isLocked && pressedLocked === kind;
+    const lockedAs = state.status === "locked" ? lockedLook(locked[kind] ?? [], pressedLocked === kind) : null;
     const greyed = state.status !== "available";
     const stats = UNIT_STATS[kind];
     drawMenuButton(ctx, rect, {
@@ -66,9 +65,9 @@ export function drawTrainPanel(
       builtShare: null,
       corner: state.queued > 0 ? `x${state.queued}` : null,
       hints: hints(state),
-      ...(isLocked ? { reason: needsLines(locked[kind] ?? []) } : {}),
+      ...(lockedAs ? { reason: lockedAs.reason } : {}),
       bar: state.progress !== null ? { share: state.progress, colour: BUTTON_PROGRESS } : null,
-      edge: { colour: pressed ? BUTTON_LOCKED : BUTTON_EDGE, thick: pressed ? 2 : 1 },
+      edge: lockedAs?.edge ?? { colour: BUTTON_EDGE, thick: 1 },
     });
   }
 }

@@ -120,7 +120,8 @@ export interface Sale {
  * view allowed the spot, and a Building that Player could not see stood on it.
  * Kept until the next Tick is over so its Player can be told. It names what
  * was to be placed and where, which that Player chose, and nothing of what
- * was in the way.
+ * was in the way: not its kind, and not which Cell of the footprint it stood
+ * on. A Wall's footprint is one Cell, so a blocked Wall does tell the Cell.
  */
 export interface BlockedPlacement {
   readonly kind: BuildingKind;
@@ -147,7 +148,7 @@ export interface UnitState {
   prevY: number;
   hp: number;
   /** Ticks until the Unit's weapon can fire again. */
-  cooldown: number;
+  reloadLeft: number;
   order: UnitOrder;
   /** Ore carried; only Harvesters ever hold any. */
   cargo: number;
@@ -199,7 +200,7 @@ export interface BuildingState {
   readonly height: number;
   hp: number;
   /** Ticks until the Building's weapon can fire again; only Turrets have one. */
-  cooldown: number;
+  reloadLeft: number;
   /** Units waiting to be trained, oldest first; only the first one progresses. Empty for Buildings that don't train. */
   readonly queue: UnitKind[];
   /** Ticks spent on the first Unit in the queue. */
@@ -305,7 +306,7 @@ export function spawnUnit(m: MatchState, owner: PlayerId, kind: UnitKind, cell: 
     prevX: x,
     prevY: y,
     hp: UNIT_STATS[kind].maxHp,
-    cooldown: 0,
+    reloadLeft: 0,
     // Harvesters go to work as soon as they exist, so nobody has to tell them.
     order: kind === "harvester" ? startHarvesting() : { type: "idle" },
     cargo: 0,
@@ -331,7 +332,7 @@ export function addBuilding(m: MatchState, owner: PlayerId, kind: BuildingKind, 
     width: stats.width,
     height: stats.height,
     hp: stats.maxHp,
-    cooldown: 0,
+    reloadLeft: 0,
     queue: [],
     trainTicksDone: 0,
     rallyPoint: null,

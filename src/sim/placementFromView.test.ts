@@ -55,7 +55,7 @@ const knowsOfEnemyAt = (match: Match, c: { x: number; y: number }) =>
   getPlayerView(match, 0).buildings.some((b) => b.owner === 1 && b.x === c.x && b.y === c.y);
 
 describe("placing a Building is decided from the Player's view", () => {
-  it("accepts a placement over a Building the Player never saw, which then fails: Credits back, and the Player is told", () => {
+  it("accepts a placement over a Building the Player never saw, which is then blocked: Credits back, and the Player is told", () => {
     const match = readyBesideFog("barracks");
     // Never seen: the Cell was seen empty, and the Wall went up after the scout had gone.
     addTestBuilding(match, 1, "wall", HIDDEN);
@@ -74,7 +74,8 @@ describe("placing a Building is decided from the Player's view", () => {
     expect(after.blockedPlacements).toEqual([
       { kind: "barracks", owner: 0, x: SITE.x, y: SITE.y, width: 2, height: 2, tick: before.tick },
     ]);
-    // All it has learned is that the try failed: what is in the way, and on which Cell, it still does not know.
+    // All it has learned is that the placement was blocked: what is in the way, and on which of the footprint's four
+    // Cells, it still does not know. (A Wall is one Cell, so a blocked Wall does tell the Cell.)
     expect(knowsOfEnemyAt(match, HIDDEN)).toBe(false);
     expect(after.map.visibility).toEqual(before.map.visibility);
     // The other Player's Wall is as it was.

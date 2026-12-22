@@ -5,6 +5,7 @@ import {
   type CellPos,
   cellIndexIn,
   type Command,
+  type Footprint,
   OPPONENT,
   type PlayerView,
   powerDraw,
@@ -13,7 +14,7 @@ import {
   type UnitKind,
 } from "../sim";
 import { hqCentre, ownBuildings, ownPassengers } from "./base";
-import { findBuildSite, type Footprint } from "./buildSite";
+import { findBuildSite } from "./buildSite";
 import { chooseOre, type DangerMemory } from "./harvesting";
 
 // The Computer Opponent's base and economy: what the HQ builds next, where it
@@ -148,7 +149,7 @@ const PLACE_ATTEMPTS = 30;
 /** What the Opponent keeps between thinks about placing its Buildings. */
 export interface PlacementMemory {
   /** Thinks in a row the finished Building found no site. */
-  count: number;
+  thinksWithoutSite: number;
   /** The Building its last think placed and where, until the next think has looked for it. */
   placedLast: (Footprint & { readonly kind: BuildingKind }) | null;
   /**
@@ -160,7 +161,7 @@ export interface PlacementMemory {
 }
 
 export function createPlacementMemory(): PlacementMemory {
-  return { count: 0, placedLast: null, blocked: [] };
+  return { thinksWithoutSite: 0, placedLast: null, blocked: [] };
 }
 
 /**
@@ -184,22 +185,22 @@ function notePlacements(view: PlayerView, memory: PlacementMemory): void {
 }
 
 /** The HQ's next step: place what is finished, or start what comes next. */
-export function buildCommands(view: PlayerView, placeFailures: PlacementMemory, waves: WaveNeeds): Command[] {
-  notePlacements(view, placeFailures);
+export function buildCommands(view: PlayerView, memory: PlacementMemory, waves: WaveNeeds): Command[] {
+  notePlacements(view, memory);
   const production = view.production;
   if (production?.ready) {
-    const at = findBuildSite(view, production.kind, siteWanted(view, production.kind), placeFailures.blocked);
+    const at = findBuildSite(view, production.kind, siteWanted(view, production.kind), memory.blocked);
     if (at) {
-      placeFailures.count = 0;
+      memory.thinksWithoutSite = 0;
       const { width, height } = BUILDING_STATS[production.kind];
-      placeFailures.placedLast = { kind: production.kind, x: at.x, y: at.y, width, height };
+      memory.placedLast = { kind: production.kind, x: at.x, y: at.y, width, height };
       return [{ type: "placeBuilding", at }];
     }
-    placeFailures.count++;
-    if (placeFailures.count < PLACE_ATTEMPTS) return [];
+    memory.thinksWithoutSite++;
+    if (memory.thinksWithoutSite < PLACE_ATTEMPTS) return [];
     // Credits come back on cancel, so a Building with nowhere to go is not a loss.
     // The next Building starts with a clean count, or it would be cancelled on its first miss.
-    placeFailures.count = 0;
+    memory.thinksWithoutSite = 0;
     return [{ type: "cancelBuilding" }];
   }
   if (production || !hasHq(view)) return [];
@@ -277,9 +278,10 @@ export const TUNED_ARSENAL: ArsenalShares = { tank: OPPONENT.tankShare, rocketGu
  * The mixed-in kinds, each with the kind whose turn it takes: the one the
  * same Building trains, so a think asks no Building for more than it did
  * before (the Vehicle Factory's queue is no longer than the kinds it was
- * already asked for at once).
+ * already asked for at once). The one list of them: a wave takes its share
+ * of each in this order.
  */
-const MIXED_IN: readonly { readonly kind: keyof ArsenalShares; readonly inPlaceOf: UnitKind }[] = [
+export const MIXED_IN: readonly { readonly kind: keyof ArsenalShares; readonly inPlaceOf: UnitKind }[] = [
   { kind: "tank", inPlaceOf: "raider" },
   { kind: "rocketGunner", inPlaceOf: "rifleman" },
 ];
@@ -292,8 +294,8 @@ const MIXED_IN: readonly { readonly kind: keyof ArsenalShares; readonly inPlaceO
  * likewise; a kind taking a turn goes first, as it is the dearer one and is
  * saved for.
  *
- * They are mixed in only once the first wave has set off, like the support
- * Units: a Tank costs nine Riflemen, so one wanted any sooner leaves that
+ * They are mixed in only once the first wave has set off, like the
+ * support Units: a Tank costs nine Riflemen, so one wanted any sooner leaves that
  * wave a much smaller army at home behind it, and the opening of a Match is to
  * be what it was. A kind that is locked takes no turn (the Rocket Gunner
  * while there is no Vehicle Factory), so the Barracks goes on with Riflemen.
@@ -331,14 +333,12 @@ function armyWanted(view: PlayerView, waves: WaveNeeds, arsenal: ArsenalShares):
  * is short of its number for most of a Match, they came too late to matter or
  * never. Otherwise, and for the others, they come last, from what the army
  * leaves over.
- *
- * `hqSpends` is the cost of the Building the HQ starts in this think, if any.
  */
 export function trainCommands(
   view: PlayerView,
   waves: WaveNeeds,
-  arsenal: ArsenalShares = TUNED_ARSENAL,
-  hqSpends = 0,
+  arsenal: ArsenalShares,
+  hqSpends: number,
 ): Command[] {
   const own = ownBuildings(view);
   const nonFighters = waves.firstWaveSent && nextInOrder(own) === null ? nonFightersWanted(view) : [];

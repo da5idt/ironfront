@@ -93,9 +93,9 @@ describe("the Rocket Gunner", () => {
 
   it("is not trained at the Vehicle Factory", () => {
     const match = stage();
-    const factory = building(match, 0, "vehicleFactory", COL, ROW);
+    const vehicleFactory = building(match, 0, "vehicleFactory", COL, ROW);
     const before = snapshot(match);
-    expect(issueCommand(match, 0, { type: "train", buildingId: factory, kind: "rocketGunner" }).ok).toBe(false);
+    expect(issueCommand(match, 0, { type: "train", buildingId: vehicleFactory, kind: "rocketGunner" }).ok).toBe(false);
     expect(snapshot(match)).toBe(before);
   });
 });
@@ -105,7 +105,7 @@ describe("a Rocket Gunner in a fight (seed 1)", () => {
     expect(issueCommand(match, player, { type: "attack", unitIds, targetId })).toEqual({ ok: true });
   };
 
-  /** Runs until one side has nobody left and returns the Units still standing. */
+  /** Runs until one Player has nobody left and returns the Units still standing. */
   function fightOut(match: Match, ids: readonly number[]): number[] {
     const standing = () => ids.filter((id) => find(match, id) !== undefined);
     const owners = () => new Set(standing().map((id) => find(match, id)!.owner));
