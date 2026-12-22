@@ -32,25 +32,47 @@ export function enemyWall(view: PlayerView, id: number | null): BuildingView | n
   return b && b.owner !== view.playerId && !buildingTraits(b.kind).countsForVictory ? b : null;
 }
 
+/** How far the Player trusts a way: over every Cell it has explored, or only over those it sees now. */
+export type WayTrusted = "remembered" | "inSight";
+
 /**
- * The Wall to break for a Unit whose Attack-move ended short of `goal`: null
+ * What a Unit that ended short of its goal does next: break a Wall the Player
+ * knows of, or go to a Cell and see what stands there.
+ */
+export type InTheWay = { readonly wall: BuildingView } | { readonly lookAt: CellPos };
+
+/**
+ * What is in the way of a Unit whose Attack-move ended short of `goal`: null
  * while the Player has seen a way there, and otherwise the first of the other
- * Player's Walls on the shortest route from where the Unit stands (null again
- * when no Wall it knows of is on that route).
+ * Player's Walls on the shortest route from where the Unit stands.
  *
  * A way counts only over Cells the Player has explored: the Simulation moves
  * a Unit by any way there is, seen or not, so a Unit that stopped short with
  * no way in what its Player has seen is one with no way at all. The route the
  * Wall is picked from may cross Unexplored ground, where nothing is known to stand.
  *
- * With `doubted`, a way counts only over Cells the Player sees now. That is
- * for a Unit that keeps ending short though a way is remembered: a Wall built
- * since on a Cell last seen empty is unknown until it is seen again, so the
- * Unit standing there is the sign that the remembered way is closed.
+ * With `trusted` "inSight", a way counts only over Cells the Player sees now.
+ * That is for a Unit that keeps ending short though a way is remembered: a
+ * Wall built since on a Cell last seen empty is unknown until it is seen
+ * again, so the Unit standing there is the sign that the remembered way is closed.
+ *
+ * Such a Unit may know no Wall on its route at all: where the ring is thick,
+ * a route round over ground out of sight counts as shorter than one through
+ * the Walls it knows, and a Wall out of sight is no Wall to the Player. Then
+ * the answer is the first Cell of that route the Player does not see now and
+ * that is not in `looked`, the Cells it has gone to see already. Null when
+ * there is none: nothing is left to learn by walking.
  */
-export function wallInTheWay(view: PlayerView, from: Vec, goal: BuildingView, doubted = false): BuildingView | null {
+export function inTheWay(
+  view: PlayerView,
+  from: Vec,
+  goal: BuildingView,
+  trusted: WayTrusted,
+  looked: ReadonlySet<number>,
+): InTheWay | null {
   const walls = view.buildings.filter((b) => b.owner !== view.playerId && !buildingTraits(b.kind).countsForVictory);
-  if (walls.length === 0) return null;
+  // With no Wall known and the way remembered still trusted, there is nothing to work out.
+  if (walls.length === 0 && trusted === "remembered") return null;
   const { width, height, terrain, visibility } = view.map;
   /** What stands on each Cell: nothing, the goal, a Wall of the other Player, or any other Building. */
   const on = new Map<number, BuildingView>();
@@ -64,7 +86,7 @@ export function wallInTheWay(view: PlayerView, from: Vec, goal: BuildingView, do
   const arrives = (path: readonly CellPos[] | null): boolean => on.get(cellOf(path?.at(-1), width)) === goal;
   const seen = (x: number, y: number): boolean => {
     const v = visibility[y * width + x];
-    return doubted ? v === "visible" : v !== "unexplored";
+    return trusted === "inSight" ? v === "visible" : v !== "unexplored";
   };
 
   const seenWay = findPath(
@@ -97,11 +119,23 @@ export function wallInTheWay(view: PlayerView, from: Vec, goal: BuildingView, do
     end,
   );
   if (!through || !arrives(through)) return null;
+  let before = start;
   for (const c of through) {
     const b = on.get(c.y * width + c.x);
-    if (isWall(b)) return b!;
+    if (isWall(b)) return { wall: b! };
+    // The search above steps slantwise between two Walls as if both were open. The Simulation lets no Unit
+    // cut a corner so: with neither Cell beside the step open, one of the two Walls is in the way as well.
+    const corners = [on.get(before.y * width + c.x), on.get(c.y * width + before.x)];
+    const corner = corners.find(isWall);
+    if (c.x !== before.x && c.y !== before.y && corner && corners.every((o) => o !== undefined)) return { wall: corner };
+    before = c;
   }
-  return null;
+  if (trusted === "remembered") return null;
+  const lookAt = through.find((c) => {
+    const i = cellIndexIn(view.map, c.x, c.y);
+    return visibility[i] !== "visible" && !looked.has(i);
+  });
+  return lookAt ? { lookAt } : null;
 }
 
 function cellOf(c: CellPos | undefined, width: number): number {

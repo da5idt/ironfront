@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { type BuildingView, type CellPos, getPlayerView, type MapDef, type Match, OPPONENT, type UnitView } from "../sim";
-import { testMap } from "../sim/testing/maps";
+import { type BuildingView, type CellPos, getPlayerView, type MapDef, type Match, OPPONENT, type PlayerView, type UnitView } from "../sim";
+import { openMap, testMap } from "../sim/testing/maps";
 import { addTestBuilding, addTestUnit, setTestCredits, setTestUnitHp } from "../sim/testing/setup";
 import { createOpponent } from "./opponent";
+import { inTheWay } from "./walls";
 import { base, BUILD_ORDER_DONE, type Given, play, SECONDS } from "./testing/stage";
 
 // The Opponent's wave and the other Player's Walls, through the Opponent's
@@ -81,10 +82,10 @@ function baseWithAnArmy(map: MapDef = mapWithLookout()): Match {
  * there: Riflemen of its own every 4 Cells over the ring's area, gone again
  * after a look, so every Cell of it is remembered as empty.
  */
-function exploreRingArea(match: Match): void {
+function exploreRingArea(match: Match, area: typeof RING = RING): void {
   const scouts: number[] = [];
-  for (let y = RING.top; y <= RING.bottom; y += 4) {
-    for (let x = RING.left; x <= RING.right; x += 4) {
+  for (let y = area.top; y <= area.bottom; y += 4) {
+    for (let x = area.left; x <= area.right; x += 4) {
       if (Math.abs(x - LOOKOUT.x) > 1 || Math.abs(y - LOOKOUT.y) > 1) scouts.push(addTestUnit(match, 0, "rifleman", { x, y }));
     }
   }
@@ -92,8 +93,8 @@ function exploreRingArea(match: Match): void {
   for (const id of scouts) setTestUnitHp(match, id, 0);
   play(match, createOpponent(0, 2), 2);
   const { visibility, width } = getPlayerView(match, 0).map;
-  for (let y = RING.top; y <= RING.bottom; y++) {
-    for (let x = RING.left; x <= RING.right; x++) expect(visibility[y * width + x], `${x},${y}`).not.toBe("unexplored");
+  for (let y = area.top; y <= area.bottom; y++) {
+    for (let x = area.left; x <= area.right; x++) expect(visibility[y * width + x], `${x},${y}`).not.toBe("unexplored");
   }
 }
 
@@ -104,6 +105,8 @@ function attacksOnWalls(given: readonly Given[], wallIds: ReadonlySet<number>): 
 
 const ids = (buildings: readonly BuildingView[]): Set<number> => new Set(buildings.map((b) => b.id));
 const FIRST_WAVE_AND_A_FIGHT = OPPONENT.firstWaveTick + 300 * SECONDS;
+/** Time enough after the first wave to shoot a way through five Walls one behind the other, and then the Barracks down. */
+const WAVE_AND_A_SIEGE = 600 * SECONDS;
 
 describe("Computer Opponent's wave against a base behind Walls", () => {
   it("destroys a Wall of a closed ring and then the Barracks inside", () => {
@@ -224,5 +227,130 @@ describe("Computer Opponent's wave against a base behind Walls", () => {
     expect(given.filter((g) => g.command.type === "attackMove" || g.command.type === "attack")).toEqual([]);
     expect(theirWalls(match)).toHaveLength(1);
     expect(getPlayerView(match, 0).buildings.filter((b) => b.owner === 1)).toHaveLength(1);
+  });
+});
+
+/** The outer edge of a ring of Walls several thick, on an open Map; the case of issue #103. */
+const THICK_RING = { left: 10, right: 31, top: 12, bottom: 34 };
+/** The other Player's Barracks inside it, on (22..23, 23..24): out of sight and out of range from outside the ring. */
+const KEEP = { x: 22, y: 23 };
+
+/** Player 1's Walls on every Cell within `thick` Cells of the thick ring's outer edge: a closed ring that many Walls thick. */
+function thickRingOfWalls(match: Match, thick: number): void {
+  const { left, right, top, bottom } = THICK_RING;
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
+      if (Math.min(x - left, right - x, y - top, bottom - y) < thick) addTestBuilding(match, 1, "wall", { x, y });
+    }
+  }
+}
+
+/** A Rifleman of Player 0 beside the Barracks for a look, then gone: the Opponent remembers what he saw. */
+function glimpseTheKeep(match: Match): void {
+  const sawIt = addTestUnit(match, 0, "rifleman", { x: KEEP.x - 2, y: KEEP.y });
+  play(match, createOpponent(0, 2), 2);
+  setTestUnitHp(match, sawIt, 0);
+  play(match, createOpponent(0, 2), 2);
+}
+
+describe("Computer Opponent's wave against a closed ring of Walls several thick", () => {
+  const breaksIn = (thick: number, stageRing: (match: Match) => void): void => {
+    const match = baseWithAnArmy(openMap(40, 40));
+    addTestBuilding(match, 1, "barracks", KEEP);
+    stageRing(match);
+    const walls = ids(theirWalls(match));
+    expect(getPlayerView(match, 0).buildings.find((b) => b.owner === 1 && b.kind === "barracks")).toMatchObject({ remembered: true });
+    // Some of the ring is out of sight at the start, where a Wall is no Wall to the Opponent.
+    expect(knownWalls(match).length).toBeLessThan(walls.size);
+    let wentIn = false;
+    const inside = (u: UnitView): boolean =>
+      u.x > THICK_RING.left + thick && u.x < THICK_RING.right - thick + 1 && u.y > THICK_RING.top + thick && u.y < THICK_RING.bottom - thick + 1;
+
+    const given = play(match, createOpponent(0, 1), OPPONENT.firstWaveTick + WAVE_AND_A_SIEGE, {
+      done: () => {
+        wentIn ||= army(match).some(inside);
+        return outpost(match) === undefined;
+      },
+    });
+
+    expect(attacksOnWalls(given, walls).length).toBeGreaterThan(0);
+    expect(theirWalls(match).length).toBeLessThanOrEqual(walls.size - thick);
+    expect(wentIn).toBe(true);
+    expect(outpost(match)).toBeUndefined();
+  };
+
+  /** Walls first, on ground the Opponent has never seen; then the look at the Barracks from inside. */
+  const neverSeen = (thick: number) => (match: Match): void => {
+    thickRingOfWalls(match, thick);
+    glimpseTheKeep(match);
+  };
+  /** The whole area seen open, the Barracks with it; then the Walls go up with nobody looking. */
+  const seenOpenThenWalled = (thick: number) => (match: Match): void => {
+    exploreRingArea(match, THICK_RING);
+    thickRingOfWalls(match, thick);
+    expect(knownWalls(match)).toEqual([]);
+  };
+
+  it("breaks through a ring two thick on ground it had never seen", () => breaksIn(2, neverSeen(2)));
+  it("breaks through a ring two thick that went up over ground it had seen open", () => breaksIn(2, seenOpenThenWalled(2)));
+  it("breaks through a ring three thick on ground it had never seen", () => breaksIn(3, neverSeen(3)));
+  it("breaks through a ring three thick that went up over ground it had seen open", () => breaksIn(3, seenOpenThenWalled(3)));
+  it("breaks through a ring five thick on ground it had never seen", () => breaksIn(5, neverSeen(5)));
+  it("breaks through a ring five thick that went up over ground it had seen open", () => breaksIn(5, seenOpenThenWalled(5)));
+});
+
+describe("Computer Opponent's wave and a line of Walls that closes nothing", () => {
+  it("goes round an open line of Walls and attacks none of them", () => {
+    const match = baseWithAnArmy(openMap(40, 40));
+    addTestBuilding(match, 1, "barracks", KEEP);
+    // Across the straight way from the Opponent's base to the Barracks, three thick, open at both ends.
+    for (let y = 14; y <= 16; y++) for (let x = 8; x <= 28; x++) addTestBuilding(match, 1, "wall", { x, y });
+    glimpseTheKeep(match);
+    const walls = ids(theirWalls(match));
+
+    const given = play(match, createOpponent(0, 1), FIRST_WAVE_AND_A_FIGHT, { done: () => outpost(match) === undefined });
+
+    expect(outpost(match)).toBeUndefined();
+    expect(attacksOnWalls(given, walls)).toEqual([]);
+    expect(theirWalls(match)).toHaveLength(walls.size);
+  });
+});
+
+describe("what is in the way of a Unit that ended short, from its Player's view", () => {
+  /** A Barracks the Opponent remembers across ground it has never seen, no Wall anywhere, and a Rifleman far from it. */
+  const farFromTheKeep = (): { view: PlayerView; unit: UnitView; goal: BuildingView } => {
+    const match = baseWithAnArmy(openMap(40, 40));
+    addTestBuilding(match, 1, "barracks", KEEP);
+    glimpseTheKeep(match);
+    const view = getPlayerView(match, 0);
+    return { view, unit: army(match)[0]!, goal: view.buildings.find((b) => b.owner === 1)! };
+  };
+
+  it("is nothing while the way remembered is trusted and no Wall is known", () => {
+    const { view, unit, goal } = farFromTheKeep();
+
+    expect(inTheWay(view, unit, goal, "remembered", new Set())).toBeNull();
+  });
+
+  it("is a Cell out of sight on the way, a new one each time, until none is left to look at", () => {
+    const { view, unit, goal } = farFromTheKeep();
+    const { visibility, width } = view.map;
+    const looked = new Set<number>();
+    /** More Cells than any route across a Map of 40 by 40 open Cells has. */
+    const noRouteIsLonger = 80;
+
+    let answers = 0;
+    for (; answers < noRouteIsLonger; answers++) {
+      const answer = inTheWay(view, unit, goal, "inSight", looked);
+      if (answer === null) break;
+      if (!("lookAt" in answer)) throw new Error("no Wall is known, so none can be in the way");
+      const cell = answer.lookAt.y * width + answer.lookAt.x;
+      expect(visibility[cell]).not.toBe("visible");
+      expect(looked.has(cell)).toBe(false);
+      looked.add(cell);
+    }
+
+    expect(answers).toBeGreaterThan(0);
+    expect(answers).toBeLessThan(noRouteIsLonger);
   });
 });
