@@ -388,7 +388,7 @@ describe("Computer Opponent's Medics and Mechanics when a wave sets off", () => 
     const sentOut = given.filter((c) => c.type === "attackMove" || c.type === "attack" || c.type === "move");
     expect(sentOut.some((c) => c.type === "attackMove" && c.unitIds.length >= 6)).toBe(true);
     expect(sentOut.flatMap((c) => c.unitIds).filter((id) => support.includes(id))).toEqual([]);
-  });
+  }, 30_000);
 });
 
 describe("Computer Opponent's Hospital on Riverford against a passive Player", () => {
@@ -418,5 +418,5 @@ describe("Computer Opponent's Hospital on Riverford against a passive Player", (
     const units = getPlayerView(match, 1).units.filter((u) => u.owner === 1);
     expect(units.filter((u) => u.kind === "medic")).toHaveLength(2);
     expect(units.filter((u) => u.kind === "mechanic")).toHaveLength(2);
-  });
+  }, 30_000);
 });

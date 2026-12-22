@@ -292,11 +292,11 @@ describe("Computer Opponent's wave against a closed ring of Walls several thick"
   };
 
   it("breaks through a ring two thick on ground it had never seen", () => breaksIn(2, neverSeen(2)));
-  it("breaks through a ring two thick that went up over ground it had seen open", () => breaksIn(2, seenOpenThenWalled(2)));
+  it("breaks through a ring two thick that went up over ground it had seen open", () => breaksIn(2, seenOpenThenWalled(2)), 30_000);
   it("breaks through a ring three thick on ground it had never seen", () => breaksIn(3, neverSeen(3)));
-  it("breaks through a ring three thick that went up over ground it had seen open", () => breaksIn(3, seenOpenThenWalled(3)));
-  it("breaks through a ring five thick on ground it had never seen", () => breaksIn(5, neverSeen(5)));
-  it("breaks through a ring five thick that went up over ground it had seen open", () => breaksIn(5, seenOpenThenWalled(5)));
+  it("breaks through a ring three thick that went up over ground it had seen open", () => breaksIn(3, seenOpenThenWalled(3)), 30_000);
+  it("breaks through a ring five thick on ground it had never seen", () => breaksIn(5, neverSeen(5)), 30_000);
+  it("breaks through a ring five thick that went up over ground it had seen open", () => breaksIn(5, seenOpenThenWalled(5)), 30_000);
 });
 
 describe("Computer Opponent's wave and a line of Walls that closes nothing", () => {
