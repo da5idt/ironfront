@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "measure": "node scripts/measure/run.mjs",
     "docs:generate": "python3 scripts/architecture-map/build.py && node scripts/docs/reference.mjs && node scripts/docs/changelog.mjs"
   },
   "devDependencies": {
