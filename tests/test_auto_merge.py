@@ -145,6 +145,26 @@ class AutoMerge(unittest.TestCase):
         self.assertIn("#12 (close failed: gh: Resource not accessible by integration (HTTP 403))",
                       self.summary)
 
+    def test_a_number_too_long_to_read_does_not_fail_the_run_or_stop_the_next_merge(self):
+        # Python refuses to turn more than 4300 digits into an int, and a PR
+        # body may hold 65536 characters.
+        state = self.run_script(
+            [pull(50, "Closes #" + "9" * 5000 + "\nCloses #12"), pull(51, "Closes #14")],
+            {12: ticket("in-progress"), 14: ticket("in-progress")})
+        self.assert_ran_clean()
+        self.assertTrue(state["prs"][1]["merged"])
+        self.assertEqual(self.issue(12)["state"], "closed")
+        self.assertEqual(self.issue(14)["state"], "closed")
+
+    def test_look_alike_letters_and_digits_name_nothing(self):
+        # GitHub reads neither as a closing keyword with a number: a long s in
+        # the keyword, Arabic-Indic digits for 12.
+        self.run_script([pull(50, "clo\u017fes #12\nCloses #\u0661\u0662")],
+                        {12: ticket("in-progress")})
+        self.assert_ran_clean()
+        self.assertEqual(self.issue(12), ticket("in-progress"))
+        self.assertEqual(self.writes(), [])
+
     def test_nothing_is_closed_in_shadow_mode(self):
         state = self.run_script([pull(50, "Closes #12")], {12: ticket("in-progress")},
                                 enabled=False)

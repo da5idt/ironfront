@@ -22,8 +22,11 @@ cfg = yaml.safe_load(open(".github/aihero.yaml"))
 repo = os.environ["GITHUB_REPOSITORY"]
 ENABLED = os.environ.get("ENABLED") == "true"
 # GitHub's nine closing keywords, each right before its own number: in
-# "Closes #12, #13" GitHub closes only #12, and so does this.
-CLOSING = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \t]+#(\d+)\b", re.I)
+# "Closes #12, #13" GitHub closes only #12, and so does this. ASCII only, or a
+# long s and other scripts' digits would match; at most 10 digits, since int()
+# raises on a number of more than 4300.
+CLOSING = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \t]+#(\d{1,10})\b",
+                     re.I | re.A)
 
 
 def gh(*args):
@@ -67,10 +70,10 @@ def close_issue(n):
 
 def close_named(n, body):
     """After PR n merged: close what its body names. Never raises: the merge is done."""
-    named = list(dict.fromkeys(int(m) for m in CLOSING.findall(body or "")))
-    if not named:
-        return
     try:
+        named = list(dict.fromkeys(int(m) for m in CLOSING.findall(body or "")))
+        if not named:
+            return
         if not api(f"pulls/{n}")["merged"]:  # a merge queue accepts the merge and does it later
             summary(f"#{n}: not merged yet, nothing closed")
             return
