@@ -4,10 +4,15 @@
 Gates: label two-way-door, PR body Door two-way, a `door-review: two-way` comment
 from cfg.human newer than the last commit, all checks green, inside the merge
 window, not frozen. Shadow mode (AUTO_MERGE_ENABLED != true) labels instead.
+
+After a merge it closes the issues the PR body names with a closing keyword and
+takes `in-progress` off them: GitHub does not do that for a merge made with the
+Actions token.
 """
 import datetime
 import json
 import os
+import re
 import subprocess
 from zoneinfo import ZoneInfo
 
@@ -16,11 +21,72 @@ import yaml
 cfg = yaml.safe_load(open(".github/aihero.yaml"))
 repo = os.environ["GITHUB_REPOSITORY"]
 ENABLED = os.environ.get("ENABLED") == "true"
+# GitHub's nine closing keywords, each right before its own number: in
+# "Closes #12, #13" GitHub closes only #12, and so does this.
+CLOSING = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \t]+#(\d+)\b", re.I)
 
 
 def gh(*args):
     return subprocess.run(["gh", *args, "--repo", repo], capture_output=True,
                           text=True, check=True).stdout
+
+
+def api(*args):
+    # `gh api` takes no --repo, so the repo is in the path
+    path = f"repos/{repo}/{args[-1]}"
+    return json.loads(subprocess.run(["gh", "api", *args[:-1], path], capture_output=True,
+                                     text=True, check=True).stdout)
+
+
+def gh_error(exc):
+    lines = (exc.stderr or "").strip().splitlines()
+    return lines[-1] if lines else f"gh exit {exc.returncode}"
+
+
+def close_issue(n):
+    """Close issue n as completed. Returns None, or why it was left alone."""
+    try:
+        issue = api(f"issues/{n}")
+    except subprocess.CalledProcessError as exc:
+        return "not found" if "HTTP 404" in (exc.stderr or "") else f"read failed: {gh_error(exc)}"
+    if "pull_request" in issue:  # the issues API would close the pull request
+        return "a pull request"
+    if issue["state"] != "open":
+        return "already closed"
+    try:
+        api("-X", "PATCH", "-f", "state=closed", "-f", "state_reason=completed", f"issues/{n}")
+    except subprocess.CalledProcessError as exc:
+        return f"close failed: {gh_error(exc)}"
+    if any(l["name"] == "in-progress" for l in issue["labels"]):  # removing an absent label is a 404
+        try:
+            api("-X", "DELETE", f"issues/{n}/labels/in-progress")
+        except subprocess.CalledProcessError as exc:
+            return f"closed, but in-progress stays: {gh_error(exc)}"
+    return None
+
+
+def close_named(n, body):
+    """After PR n merged: close what its body names. Never raises: the merge is done."""
+    named = list(dict.fromkeys(int(m) for m in CLOSING.findall(body or "")))
+    if not named:
+        return
+    try:
+        if not api(f"pulls/{n}")["merged"]:  # a merge queue accepts the merge and does it later
+            summary(f"#{n}: not merged yet, nothing closed")
+            return
+        closed, skipped = [], []
+        for issue in named:
+            why = close_issue(issue)
+            if why:
+                skipped.append(f"#{issue} ({why})")
+            else:
+                closed.append(f"#{issue}")
+    except Exception as exc:
+        summary(f"#{n}: closing its issues failed ({exc})")
+        return
+    parts = ([f"closed {', '.join(closed)}"] if closed else []) + \
+            ([f"skipped {', '.join(skipped)}"] if skipped else [])
+    summary(f"#{n}: {'; '.join(parts)}")
 
 
 def summary(line):
@@ -80,6 +146,7 @@ for pr in prs:
     elif ENABLED:
         gh("pr", "merge", str(n), f"--{cfg.get('merge_method', 'squash')}", "--delete-branch")
         summary(f"#{n}: merged (two-way door)")
+        close_named(n, pr["body"])
     else:
         gh("pr", "edit", str(n), "--add-label", "would-auto-merge")
         summary(f"#{n}: shadow mode, would have merged")
