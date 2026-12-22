@@ -57,7 +57,8 @@ import { present, type Presentation } from "./presentation";
 import { type Overlay, Renderer } from "./renderer";
 import { ATTACK_MOVE_HINT, attackMoveClick, type AttackMoveOutcome, canArmAttackMove } from "./attackMoveMode";
 import { groundTarget, rightClickCommands, unloadCommand } from "./commandChoice";
-import { helpHint, helpScreen } from "./help";
+import { FIRST_TAB, type BuildTabId, nextTab } from "./buildTabs";
+import { helpHint, helpKeyScroll, helpScreen, helpWheelScroll } from "./help";
 import { backAction, keyAction, worksUnderHelp, worksUnderScreen } from "./keys";
 import { type ScreenOverlay, screenOverlay } from "./screenOverlay";
 import {
@@ -86,7 +87,15 @@ import { channelGain, storageOrNull } from "./sfx/mixer";
 import { createSfx } from "./sfx/sfx";
 import { soundStripAction } from "./sfx/soundStrip";
 import { sellKeyCommand } from "./sellPanel";
-import { type ButtonTarget, creditsShortPress, type LockedPress, lockedPress, sidePanelPress } from "./sidePanel";
+import {
+  type ButtonTarget,
+  creditsShortPress,
+  type LockedPress,
+  lockedPress,
+  showsBuildMenu,
+  sidePanelPress,
+  tabPress,
+} from "./sidePanel";
 
 // Wires the browser to the Simulation: a fixed-Tick clock, the camera, input
 // (selection stays here; Commands go to the Simulation) and drawing.
@@ -137,10 +146,14 @@ let camera: Camera = cameraOnHq();
 let paused = false;
 /** True while the help screen is up. The Match stands still under it, as under Paused, and resumes when it closes. */
 let helpOpen = false;
+/** How far down the help screen is scrolled, in pixels: only a window too short for all of it scrolls. */
+let helpScroll = 0;
 /** Opening drops a box or a minimap drag in progress, whose mouse-up would otherwise land after the screen closed. */
 function setHelpOpen(open: boolean): void {
   helpOpen = open;
   if (!open) return;
+  // It opens at its top each time.
+  helpScroll = 0;
   drag = null;
   minimapDrag = false;
 }
@@ -181,8 +194,16 @@ let mouse: { x: number; y: number } | null = null;
 window.addEventListener("keydown", (e) => {
   const action = keyAction(e);
   if (!action) return;
+  // Tab would move the browser's focus off the game, to its address bar or a button of its own. Stopped whenever
+  // the key is the game's, also under a screen where it shows no tab, so the next key press still reaches the game.
+  if (action.type === "switchTab") e.preventDefault();
   // Only keys that scroll are remembered as held, so Alt+Left (the browser's Back) does not also scroll the Map.
   if (action.type === "scroll") keys.add(e.code);
+  // With the help screen open the arrow keys scroll it, and go on doing so while held; the Map waits (see frame).
+  if (helpOpen && action.type === "scroll") {
+    helpScroll = helpKeyScroll(screen, helpScroll, action.dy);
+    return;
+  }
   if (e.repeat) return;
   // Only two clicks with no key press of the game's between them make a double-click (Shift alone is not one).
   if (action.type !== "scroll") lastUnitClick = null;
@@ -237,6 +258,13 @@ window.addEventListener("keydown", (e) => {
       return;
     case "menuButton":
       pressSidePanel({ index: action.index }, "left");
+      return;
+    case "switchTab":
+      // Only where the tabs show: with a Building selected its own menu is up, and a tab changed unseen would surprise later.
+      if (showsBuildMenu(view, selectedBuilding)) showBuildTab(nextTab(buildTab));
+      return;
+    case "scroll":
+      // Held, not pressed: the frame reads the held keys.
       return;
   }
 });
@@ -328,6 +356,16 @@ let placing: BuildingKind | null = null;
 /** The Cell the mouse button went down on while placing a Building laid in lines (the Wall), until it comes up; null otherwise. */
 let lineStart: CellPos | null = null;
 
+/** The build tab on show in the side panel. It stays as the person left it while another menu is up, and through placing. */
+let buildTab: BuildTabId = FIRST_TAB;
+
+/** Shows a build tab, by its key or a click on it. */
+function showBuildTab(tab: BuildTabId): void {
+  if (tab === buildTab) return;
+  buildTab = tab;
+  sfx.play("menuClick");
+}
+
 /** How long a locked button's frame stays lit after a press on it. */
 const LOCKED_PRESS_MS = 900;
 /** The locked button last pressed and when, so its frame can light up over the reason it reads. */
@@ -335,12 +373,18 @@ let lockedPressed: { readonly kind: LockedPress["kind"]; readonly at: number } |
 
 /** A click on, or the menu key of, a side panel button: the build menu's or the selected trainer's. */
 function pressSidePanel(target: ButtonTarget, button: "left" | "right"): void {
-  const action = sidePanelPress(view, selectedBuilding, layout.buttons, target, button);
+  // A left-click on a tab shows it and presses nothing; a key never lands on the tab row.
+  const tab = "point" in target && button === "left" ? tabPress(view, selectedBuilding, layout.buttons, target.point) : null;
+  if (tab) {
+    showBuildTab(tab);
+    return;
+  }
+  const action = sidePanelPress(view, selectedBuilding, buildTab, layout.buttons, target, button);
   if (!action) {
     // A locked button gives no Command: all a press does is point at the reason it reads.
-    const locked = lockedPress(view, selectedBuilding, layout.buttons, target, button);
+    const locked = lockedPress(view, selectedBuilding, buildTab, layout.buttons, target, button);
     if (locked) lockedPressed = { kind: locked.kind, at: performance.now() };
-    if (creditsShortPress(view, selectedBuilding, layout.buttons, target, button)) {
+    if (creditsShortPress(view, selectedBuilding, buildTab, layout.buttons, target, button)) {
       alerts.raise({ kind: "creditsShort" }, playSeconds);
     }
     return;
@@ -518,8 +562,13 @@ canvas.addEventListener(
     // The page never scrolls: the game fills the window.
     e.preventDefault();
     const at = { x: e.clientX, y: e.clientY };
+    // Over the help screen the wheel scrolls it, wherever the mouse is: the screen covers everything.
+    if (helpOpen) {
+      helpScroll = helpWheelScroll(screen, helpScroll, e.deltaY, e.deltaMode);
+      return;
+    }
     // Only over the Map: the wheel over the side panel and its minimap does nothing.
-    if (helpOpen || currentScreenOverlay() || !contains(layout.mapView, at.x, at.y)) return;
+    if (currentScreenOverlay() || !contains(layout.mapView, at.x, at.y)) return;
     const wheel = wheelZoomStep(e.deltaY, lastWheel, performance.now());
     lastWheel = wheel.last;
     if (wheel.step !== 0) camera = zoomCamera(camera, wheel.step, zoomAnchor(at), viewSize, mapSize);
@@ -596,6 +645,8 @@ function restart(): void {
   drag = null;
   moveMarker = null;
   placing = null;
+  // A new Match opens on the tab its first Buildings are on.
+  buildTab = FIRST_TAB;
   attackMoveArmed = false;
   paused = false;
   helpOpen = false;
@@ -643,6 +694,9 @@ if (import.meta.env.DEV) {
       selection: () => selection,
       attackMoveArmed: () => attackMoveArmed,
       helpOpen: () => helpOpen,
+      helpScroll: () => helpScroll,
+      buildTab: () => buildTab,
+      layout: () => layout,
       groups: () => groups,
       /** Centres the camera on a Cell. */
       lookAt: (x: number, y: number) => {
@@ -721,13 +775,14 @@ function frame(now: number): void {
     hint: covered ? null : attackMoveArmed ? ATTACK_MOVE_HINT : (placingHint ?? helpHint(playSeconds)),
     placement: placementPreview(),
     placing,
+    buildTab,
     pressedLocked: lockedPressed && now - lockedPressed.at < LOCKED_PRESS_MS ? lockedPressed.kind : null,
     selectedBuilding,
     presentation,
     sound: sfx.settings(),
     alert: alerts.banner(playSeconds),
     screen: currentScreenOverlay(),
-    help: helpOpen ? helpScreen(screen) : null,
+    help: helpOpen ? helpScreen(screen, helpScroll) : null,
   });
   requestAnimationFrame(frame);
 }

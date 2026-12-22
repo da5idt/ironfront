@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BUILD_BUTTON_HEIGHT, buildButtons } from "./buildPanel";
 import { KEY_BADGE, menuButtonParts, pictureScale } from "./buttonPainter";
 import { computeLayout } from "./layout";
+import { trainButtons } from "./trainPanel";
 
 /** Half the height of a line of the button's text, a little generous: its largest font is 13 pixels. */
 const HALF_LINE = 7;
@@ -19,10 +20,10 @@ describe("what a menu button shows at its height", () => {
     });
   });
 
-  it("still fits the name, the key with the cost, one line of hint and the bar on a 1280 by 800 window's buttons", () => {
-    // With seven buttons a 657 pixel window's are too short for the hint; the next test covers what they keep.
-    for (const windowHeight of [800]) {
-      const { height } = buildButtons(computeLayout({ width: 1366, height: windowHeight }).buttons)[0]!.rect;
+  it("still fits the name, the key with the cost, one line of hint and the bar on a laptop window's build buttons", () => {
+    // A tab has five buttons at most, so the 657 pixel window's keep their hint too; the next test covers a train menu's.
+    for (const windowHeight of [800, 657]) {
+      const { height } = buildButtons(computeLayout({ width: 1366, height: windowHeight }).buttons, "base")[0]!.rect;
       const parts = menuButtonParts(height);
       expect(parts.hintYs).toHaveLength(1);
       const hintY = parts.hintYs[0]!;
@@ -42,7 +43,8 @@ describe("what a menu button shows at its height", () => {
   it("keeps the name, the key with the cost and the bar clear of each other on the smallest button the layout makes", () => {
     // 42 pixels: what the layout holds the buttons to while it can (layout.test.ts).
     for (const windowHeight of [657, 600]) {
-      const button = buildButtons(computeLayout({ width: 1366, height: windowHeight }).buttons)[0]!.rect.height;
+      // The Vehicle Factory's menu is the longest: five Units and Sell.
+      const button = trainButtons(computeLayout({ width: 1366, height: windowHeight }).buttons, "vehicleFactory")[0]!.rect.height;
       expect(button, `window height ${windowHeight}`).toBeGreaterThanOrEqual(42);
       expect(button, `window height ${windowHeight}`).toBeLessThan(52);
     }

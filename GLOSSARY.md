@@ -214,6 +214,14 @@ _Avoid_: Rider, occupant, cargo (cargo is the Ore a Harvester carries), load, ga
 
 ## Controls
 
+**Build tab**:
+One of the two sets the side panel splits the HQ's build buttons into, so that a set fits a short window: the **Base tab** (Refinery, Power Plant, Barracks, Vehicle Factory, Hospital) and the **Defence tab** (Turret, Wall). One is on show at a time; a click on a tab or the Tab key shows the other, and the menu keys press the buttons of the tab on show. A tab that is not on show is marked while a Building on it is ready to place. Tabs belong to the person's controls, not to the Match: the Computer Opponent has none and no rule depends on them.
+_Avoid_: Page, category, group (a Control Group is something else), build menu page
+
+**Help screen**:
+The screen the help key opens over the Match, which stands still under it: every key, what the mouse does, and a few rules as notes. In a window too short for all of it, it scrolls with the mouse wheel and the arrow keys.
+_Avoid_: Help menu, manual, tutorial, cheat sheet
+
 **Passenger mark**:
 One of the small marks over a Troop Carrier of the person playing, one for each place inside: bright for a place a Passenger has taken, dark for a free one. The other Player's Troop Carriers show none.
 _Avoid_: Pip, seat icon

@@ -11,7 +11,7 @@ import {
   type UnitKind,
 } from "../sim";
 import { menuButtonRects } from "./buildPanel";
-import { contains, type Rect } from "./layout";
+import { contains, type Rect, TRAIN_MENU_SLOTS } from "./layout";
 
 // The side panel's train buttons, shown in place of the HQ's build buttons
 // while an own Building that trains Units is selected. Pure, like buildPanel.ts,
@@ -43,8 +43,8 @@ export function trainerOf(buildings: readonly BuildingView[], selected: EntityId
 
 export function trainButtons(area: Rect, building: BuildingKind): TrainButton[] {
   const kinds = TRAINS[building] ?? [];
-  // The same size as a build button, so both menus show a picture the same way.
-  const rects = menuButtonRects(area, kinds.length);
+  // Laid out like a build button, so both menus show a picture the same way.
+  const rects = menuButtonRects(area, kinds.length, TRAIN_MENU_SLOTS);
   return kinds.map((kind, i) => ({ kind, rect: rects[i]! }));
 }
 

@@ -30,8 +30,9 @@ describe("train buttons", () => {
     const buttons = trainButtons(AREA, "vehicleFactory");
     expect(buttons.map((b) => b.kind)).toEqual(["raider", "harvester", "mechanic", "troopCarrier", "tank"]);
     expect(buttons[1]!.rect.y).toBeGreaterThanOrEqual(buttons[0]!.rect.y + buttons[0]!.rect.height);
-    // Room for the Unit's picture: the same button as in the build menu.
-    expect(buttons.map((b) => b.rect)).toEqual(buildButtons(AREA).slice(0, buttons.length).map((b) => b.rect));
+    // Room for the Unit's picture: the same button as in the build menu, where the area has room for six of them.
+    const tall = { ...AREA, height: 600 };
+    expect(trainButtons(tall, "vehicleFactory").map((b) => b.rect)).toEqual(buildButtons(tall, "base").map((b) => b.rect));
     for (const b of buttons) {
       expect(b.rect.x).toBeGreaterThanOrEqual(AREA.x);
       expect(b.rect.x + b.rect.width).toBeLessThanOrEqual(AREA.x + AREA.width);

@@ -1,5 +1,5 @@
 import { BUILD_BUTTON_HEIGHT } from "./buildPanel";
-import type { Rect } from "./layout";
+import { HINT_BUTTON_HEIGHT, type Rect } from "./layout";
 import {
   BUTTON_BG,
   BUTTON_COST,
@@ -27,15 +27,16 @@ export const KEY_BADGE = 16;
 
 /**
  * The key that presses a button, in a small box with its top-left corner at
- * x, y, so the shortcut needs no remembering.
+ * x, y, so the shortcut needs no remembering. `width` is for a key named by a
+ * word; a letter's box is square.
  */
-export function drawKeyBadgeAt(ctx: CanvasRenderingContext2D, label: string, x: number, y: number): void {
+export function drawKeyBadgeAt(ctx: CanvasRenderingContext2D, label: string, x: number, y: number, width: number = KEY_BADGE): void {
   ctx.fillStyle = BUTTON_KEY_BG;
-  ctx.fillRect(x, y, KEY_BADGE, KEY_BADGE);
+  ctx.fillRect(x, y, width, KEY_BADGE);
   ctx.fillStyle = HUD_TEXT;
   ctx.font = "bold 11px system-ui, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(label, x + KEY_BADGE / 2, y + KEY_BADGE / 2 + 1);
+  ctx.fillText(label, x + width / 2, y + KEY_BADGE / 2 + 1);
 }
 
 /** What one build or train button shows. */
@@ -99,8 +100,8 @@ export interface MenuButtonParts {
   readonly barY: number | null;
 }
 
-/** The least height that still has a line for the hint between the cost and the bar. */
-const HINT_NEEDS = 52;
+/** The least height that still has a line for the hint between the cost and the bar: the layout plans the build buttons by it. */
+const HINT_NEEDS = HINT_BUTTON_HEIGHT;
 /** The least height with the bar clear below the key's badge: what the layout holds the buttons to while it can. */
 const BAR_NEEDS = 42;
 /** The least height that holds the key's badge whole. */
