@@ -1,5 +1,5 @@
 name: auto-merge
-# Merges two-way-door PRs only. Shadow mode until repo variable AUTO_MERGE_ENABLED is "true".
+# Merges two-way-door PRs only, and closes the issues each merged PR names. Shadow mode until repo variable AUTO_MERGE_ENABLED is "true".
 on:
   schedule:
     - cron: "*/30 * * * *"
@@ -9,6 +9,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write  # closes the issues a merged PR names
 concurrency:
   group: auto-merge
 jobs:
