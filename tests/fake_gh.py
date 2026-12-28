@@ -18,6 +18,10 @@ Where each answer was copied from:
   integration": https://docs.github.com/rest/issues/issues#update-an-issue
 - `gh pr merge` on a branch with a merge queue exits 0 and leaves the pull
   request open: cli/cli pkg/cmd/pr/merge/merge.go.
+- `gh pr list --json files,changedFiles`: `files` is a list of
+  {"path", "additions", "deletions"} holding at most the first 100 files, and
+  `changedFiles` is the true count: `gh help pr list` (JSON FIELDS) and cli/cli
+  api/queries_pr.go (`files(first: 100)`).
 - `gh pr checks` exits 8 while a check is pending and 1 when one failed:
   `gh help pr checks`.
 """

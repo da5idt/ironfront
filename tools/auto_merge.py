@@ -4,6 +4,8 @@
 Gates: label two-way-door, PR body Door two-way, a `door-review: two-way` comment
 from cfg.human newer than the last commit, all checks green, inside the merge
 window, not frozen. Shadow mode (AUTO_MERGE_ENABLED != true) labels instead.
+A PR that changes only cfg.review_exempt_paths needs no review comment, but one
+that says one-way still holds it.
 
 After a merge it closes the issues the PR body names with a closing keyword and
 takes `in-progress` off them: GitHub does not do that for a merge made with the
@@ -117,7 +119,8 @@ start, end = cfg.get("merge_window", [0, 24])
 freeze = frozen()
 
 prs = json.loads(gh("pr", "list", "--state", "open", "--label", "two-way-door",
-                    "--json", "number,body,isDraft,commits,comments,labels"))
+                    "--json", "number,body,isDraft,commits,comments,labels,files,changedFiles"))
+exempt = cfg.get("review_exempt_paths") or []
 for pr in prs:
     n, blockers = pr["number"], []
     if pr["isDraft"]:
@@ -129,8 +132,13 @@ for pr in prs:
     last_commit = max(c["committedDate"] for c in pr["commits"])
     reviews = [c for c in pr["comments"] if c["author"]["login"] == cfg["human"]
                and "door-review:" in c["body"] and c["createdAt"] > last_commit]
+    # gh lists at most the first 100 files, so a longer PR is never docs only
+    paths = [f["path"] for f in pr["files"]]
+    docs_only = bool(paths) and len(paths) == pr["changedFiles"] and all(
+        any(re.search(pat, p) for pat in exempt) for p in paths)
     if not reviews:
-        blockers.append("no final review since the last commit")
+        if not docs_only:
+            blockers.append("no final review since the last commit")
     elif "door-review: two-way" not in reviews[-1]["body"]:
         blockers.append("final review says one-way")
     # gh exits non-zero while checks are pending or failing, so don't use gh()
@@ -148,7 +156,7 @@ for pr in prs:
         summary(f"#{n}: waiting ({'; '.join(blockers)})")
     elif ENABLED:
         gh("pr", "merge", str(n), f"--{cfg.get('merge_method', 'squash')}", "--delete-branch")
-        summary(f"#{n}: merged (two-way door)")
+        summary(f"#{n}: merged (two-way door{'' if reviews else ', docs only: no final review needed'})")
         close_named(n, pr["body"])
     else:
         gh("pr", "edit", str(n), "--add-label", "would-auto-merge")

@@ -27,6 +27,7 @@ def pull(number, body, **over):
             "comments": [{"author": {"login": HUMAN}, "body": "door-review: two-way",
                           "createdAt": "2026-12-01T11:00:00Z"}],
             "labels": [{"name": "two-way-door"}],
+            "files": [{"path": "src/sim/tuning.ts"}], "changedFiles": 1,
             "checks": [{"name": "checks", "state": "SUCCESS"}], **over}
 
 
@@ -192,6 +193,41 @@ class AutoMerge(unittest.TestCase):
         self.run_script([pull(50, "Closes #12", merge="fails")], {12: ticket("in-progress")})
         self.assertEqual(self.issue(12), ticket("in-progress"))
         self.assertEqual(self.writes(), [])
+
+    def test_a_docs_only_pull_request_merges_without_a_final_review(self):
+        docs = [{"path": "public/docs/how-to-play.html"}, {"path": "docs/adr/0004-x.md"}]
+        state = self.run_script([pull(7, "wording", comments=[], files=docs, changedFiles=2)], {})
+        self.assert_ran_clean()
+        self.assertTrue(state["prs"][0].get("merged"))
+        self.assertIn("docs only", self.summary)
+
+    def test_one_file_outside_the_docs_still_needs_a_final_review(self):
+        for files in ([{"path": "public/docs/how-to-play.html"}, {"path": "src/client/help.ts"}],
+                      [{"path": "GLOSSARY.md"}],
+                      [{"path": "public/docs/shots/deep/page.html"}],
+                      []):
+            with self.subTest(files=files):
+                state = self.run_script(
+                    [pull(7, "wording", comments=[], files=files, changedFiles=len(files))], {})
+                self.assert_ran_clean()
+                self.assertFalse(state["prs"][0].get("merged"))
+                self.assertIn("no final review since the last commit", self.summary)
+
+    def test_a_file_list_cut_short_is_not_docs_only(self):
+        # gh returns the first 100 files; the 101st could be anything
+        docs = [{"path": f"docs/adr/{i:04}-x.md"} for i in range(100)]
+        state = self.run_script([pull(7, "many", comments=[], files=docs, changedFiles=101)], {})
+        self.assert_ran_clean()
+        self.assertFalse(state["prs"][0].get("merged"))
+
+    def test_a_one_way_review_still_holds_a_docs_only_pull_request(self):
+        review = [{"author": {"login": HUMAN}, "body": "door-review: one-way",
+                   "createdAt": "2026-12-01T11:00:00Z"}]
+        state = self.run_script([pull(7, "wording", comments=review, changedFiles=1,
+                                      files=[{"path": "docs/adr/0004-x.md"}])], {})
+        self.assert_ran_clean()
+        self.assertFalse(state["prs"][0].get("merged"))
+        self.assertIn("final review says one-way", self.summary)
 
     def test_the_workflow_token_may_write_issues(self):
         workflow = yaml.safe_load((ROOT / ".github/workflows/auto-merge.yaml").read_text())

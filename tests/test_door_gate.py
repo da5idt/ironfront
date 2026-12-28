@@ -70,7 +70,7 @@ class DoorGate(unittest.TestCase):
         for path in [".github/workflows/x.yaml", "tools/x.py", ".claude/skills/x/SKILL.md",
                      "CLAUDE.md", "package.json", "web/package-lock.json", "vite.config.ts",
                      "src/save/format.ts", "assets/tank.png", "src/ui/click.wav", "LICENSE",
-                     "README.md", "docs/workflow.md"]:
+                     "README.md", "docs/workflow.md", "REVIEW.md"]:
             with self.subTest(path=path):
                 self.tearDown()  # fresh repo per path, so one match can't hide another
                 self.setUp()
