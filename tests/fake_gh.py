@@ -18,10 +18,12 @@ Where each answer was copied from:
   integration": https://docs.github.com/rest/issues/issues#update-an-issue
 - `gh pr merge` on a branch with a merge queue exits 0 and leaves the pull
   request open: cli/cli pkg/cmd/pr/merge/merge.go.
-- `gh pr list --json files,changedFiles`: `files` is a list of
-  {"path", "additions", "deletions"} holding at most the first 100 files, and
-  `changedFiles` is the true count: `gh help pr list` (JSON FIELDS) and cli/cli
-  api/queries_pr.go (`files(first: 100)`).
+- `pulls/<n>/files?per_page=100` answers with at most 100 entries a page, each
+  with `filename` and `status` (added, modified, removed, renamed, ...) and, for
+  a rename, `previous_filename`; a rename is one entry under its new name:
+  https://docs.github.com/rest/pulls/pulls#list-pull-requests-files and read
+  from gh against pulls/123/files of this repo on 2026-12-27. `changedFiles` on
+  `gh pr list --json` is the whole count: `gh help pr list` (JSON FIELDS).
 - `gh pr checks` exits 8 while a check is pending and 1 when one failed:
   `gh help pr checks`.
 """
@@ -72,7 +74,16 @@ def api(args):
     prefix = f"repos/{state['repo']}/"
     if not path or not path.startswith(prefix):
         finish(err=f"fake gh: unhandled api path {path}\n", code=2)
+    path, _, query = path.partition("?")
     parts = path[len(prefix):].split("/")
+
+    if parts[0] == "pulls" and len(parts) == 3 and parts[2] == "files" and method == "GET":
+        pr = next((p for p in state["prs"] if str(p["number"]) == parts[1]), None)
+        if pr is None:
+            http_error(404, "Not Found", "pulls/pulls#list-pull-requests-files")
+        params = dict(pair.split("=") for pair in query.split("&") if pair)
+        per_page = min(int(params.get("per_page", 30)), 100)
+        finish(json.dumps(pr["files"][:per_page]))
 
     if parts[0] == "pulls" and len(parts) == 2 and method == "GET":
         pr = next((p for p in state["prs"] if str(p["number"]) == parts[1]), None)

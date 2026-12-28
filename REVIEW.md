@@ -29,7 +29,7 @@ File what remains as one `needs-triage` issue that links the PR, with at most fi
 
 ## How deep, by risk
 
-- **Docs only** (every changed file matches `review_exempt_paths` in `.github/aihero.yaml`, and the PR is two-way): no final review. CI and `door-gate` are the gate. A `door-review:` comment, if one is posted, still counts.
+- **Docs only** (the PR is two-way and only adds or edits files that match `review_exempt_paths` in `.github/aihero.yaml`; a rename or a deletion never counts): no final review. CI and `door-gate` are the gate. A `door-review: one-way` comment, if one is posted, holds the PR until a newer review says two-way.
 - **Two-way:** one fresh review.
 - **One-way:** one fresh review, then da5idt.
 

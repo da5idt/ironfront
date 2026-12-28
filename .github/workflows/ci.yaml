@@ -18,7 +18,7 @@ jobs:
           bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
           ./actionlint -color
       - run: pip install pyyaml
-      # Game checks (ADR 0001). No linter yet, to keep dependencies minimal.
+      # Node for the game's checks (ADR 0001), which npm run check runs below.
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
