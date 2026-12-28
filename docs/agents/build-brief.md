@@ -19,8 +19,8 @@
 
 ## Before you report
 
-- A ticket that changes `src/client` ends with a run of the built game in headless Chromium (Playwright is installed; `require('playwright')`, `chromium.launch()`) at 1366x657 and 1280x800: press every button and key you touched, no console errors. Screenshots go outside the repo, where the build thread says.
-- Merge your base branch into your branch, then run the whole gate: `npm run typecheck && npm test && npm run build && python3 tools/check_house_rules.py && python3 -m unittest discover -s tests && npm run docs:generate` (the commands CI runs). Do not commit generated docs pages.
+- A ticket that changes `src/client` ends with a run of the built game by `.claude/skills/verify/SKILL.md` (its `play.mjs` opens the build at 1366x657 and 1280x800, presses what you name and fails on a console error; write no browser script of your own): press every button and key you touched, and look at the screenshots. Screenshots go outside the repo, where the build thread says.
+- Merge your base branch into your branch, then run the whole gate: `npm run check` (`scripts/check.sh`, the same script CI runs). Do not commit generated docs pages.
 - A whole-Match test pinned to a Tick or a count may move. When one does, run `npm run measure` on your base branch and on your branch: it plays the whole Matches on Riverford that the tests pin, from the tests' own staging (`src/opponent/testing/stage.ts`), and prints the Tick each wave sets off, the army sizes at that Tick, and the Tick and result at the end. Write no script of your own for this. Change the pin only when you can say why it moved, and say so in a comment beside it and in your report, with the lines of the two runs that differ. It is not part of the gate and does not run in CI.
 
 ## Your report
@@ -29,6 +29,6 @@ Short: branch and head commit; what was built; the "test, how it was seen to fai
 
 ## Notes for the build thread
 
-- Stages: merge finished ticket branches into a local stage branch, run the gate, then a branch review (`/code-review`) by a worker that also plays the merged game, before the PR opens. Ask for the fresh final review as soon as the PR is ready.
+- Stages: merge finished ticket branches into a local stage branch, run the gate, then a branch review (`/code-review`, by the rules in `REVIEW.md`) by a worker that also plays the merged game, before the PR opens. Ask for the fresh final review as soon as the PR is ready.
 - Read each worker's "left undone" list before choosing what goes in a PR. A ticket that leaves another ticket's behaviour broken until a later ticket lands (in spec #88, the Wall and the Computer Opponent's wave goals) goes in the same PR as that later ticket.
 - PRs are squash-merged and the remote branch is deleted on merge. To go on from a local stage branch after a merge: check that `git diff origin/main <merged head>` is empty, restart the pushed branch from `origin/main`, and cherry-pick only the commits made since that head. Push without `--force-with-lease`: the remote branch is gone, so the lease is stale.

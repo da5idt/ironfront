@@ -4,3 +4,4 @@ Skills vendored: 39 of 39 (38 via `npx skills@latest add mattpocock/skills --ski
 software-factory copied by hand because the CLI skipped it)
 Update via a PR: npx skills@latest update, then re-run this check
 (every upstream folder holding a SKILL.md has a matching folder here).
+Not vendored: `verify` is this repo's own skill (how to play the built game in headless Chromium). An update leaves it alone.

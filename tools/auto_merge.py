@@ -4,6 +4,8 @@
 Gates: label two-way-door, PR body Door two-way, a `door-review: two-way` comment
 from cfg.human newer than the last commit, all checks green, inside the merge
 window, not frozen. Shadow mode (AUTO_MERGE_ENABLED != true) labels instead.
+A PR that only adds or edits files under cfg.review_exempt_paths needs no review
+comment, but a one-way review of any age still holds it.
 
 After a merge it closes the issues the PR body names with a closing keyword and
 takes `in-progress` off them: GitHub does not do that for a merge made with the
@@ -99,6 +101,21 @@ def summary(line):
             fh.write(line + "\n")
 
 
+def docs_only(n, changed):
+    """True when PR n only adds or edits files under review_exempt_paths."""
+    exempt = cfg.get("review_exempt_paths") or []
+    if not exempt or not 0 < changed <= 100:  # one page of files is all that is read
+        return False
+    try:
+        files = api(f"pulls/{n}/files?per_page=100")
+    except subprocess.CalledProcessError:
+        return False
+    # A rename or a removal takes a file away from where it was, so neither is docs only.
+    return len(files) == changed and all(
+        f["status"] in ("added", "modified") and any(re.search(pat, f["filename"]) for pat in exempt)
+        for f in files)
+
+
 def frozen():
     if os.environ.get("MERGE_FREEZE") == "true":
         return "MERGE_FREEZE is on"
@@ -117,7 +134,7 @@ start, end = cfg.get("merge_window", [0, 24])
 freeze = frozen()
 
 prs = json.loads(gh("pr", "list", "--state", "open", "--label", "two-way-door",
-                    "--json", "number,body,isDraft,commits,comments,labels"))
+                    "--json", "number,body,isDraft,commits,comments,labels,changedFiles"))
 for pr in prs:
     n, blockers = pr["number"], []
     if pr["isDraft"]:
@@ -127,10 +144,16 @@ for pr in prs:
     if "**door:** two-way" not in (pr["body"] or "").lower():
         blockers.append("PR body is not Door: two-way")
     last_commit = max(c["committedDate"] for c in pr["commits"])
-    reviews = [c for c in pr["comments"] if c["author"]["login"] == cfg["human"]
-               and "door-review:" in c["body"] and c["createdAt"] > last_commit]
+    said = [c for c in pr["comments"] if c["author"]["login"] == cfg["human"]
+            and "door-review:" in c["body"]]
+    reviews = [c for c in said if c["createdAt"] > last_commit]
     if not reviews:
-        blockers.append("no final review since the last commit")
+        # Without a fresh review, the last thing a reviewer said stands: a push
+        # after "one-way" must not release a docs-only PR.
+        if said and "door-review: two-way" not in said[-1]["body"]:
+            blockers.append("last final review says one-way, none since the last commit")
+        elif not docs_only(n, pr["changedFiles"]):
+            blockers.append("no final review since the last commit")
     elif "door-review: two-way" not in reviews[-1]["body"]:
         blockers.append("final review says one-way")
     # gh exits non-zero while checks are pending or failing, so don't use gh()
@@ -148,7 +171,7 @@ for pr in prs:
         summary(f"#{n}: waiting ({'; '.join(blockers)})")
     elif ENABLED:
         gh("pr", "merge", str(n), f"--{cfg.get('merge_method', 'squash')}", "--delete-branch")
-        summary(f"#{n}: merged (two-way door)")
+        summary(f"#{n}: merged (two-way door{'' if reviews else ', docs only: no final review needed'})")
         close_named(n, pr["body"])
     else:
         gh("pr", "edit", str(n), "--add-label", "would-auto-merge")

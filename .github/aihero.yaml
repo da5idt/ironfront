@@ -12,6 +12,7 @@ one_way_paths:                 # regexes on changed file paths
   - ^\.claude/
   - ^CLAUDE\.md$
   - ^CODING_STANDARDS\.md$
+  - ^REVIEW\.md$
   - ^docs/agents/
   - ^docs/workflow\.md$
   # Dependencies and lockfiles
@@ -33,4 +34,9 @@ one_way_paths:                 # regexes on changed file paths
 one_way_content:               # name: regex on added/removed lines
   network: \bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|RTCPeerConnection
   telemetry: \b(analytics|telemetry|tracking)\b
+# A two-way PR that only adds or edits these needs no final review (REVIEW.md); CI and door-gate still gate it.
+# Left out on purpose: GLOSSARY.md (a CI check reads it) and docs/retros/ (a retro PR is always one-way).
+review_exempt_paths:
+  - ^public/docs/[^/]+\.html$
+  - ^docs/adr/[^/]+\.md$
 removed_id_pattern: ""         # optional regex with one group; removing an id not re-added = a deletion
